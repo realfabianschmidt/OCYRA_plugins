@@ -1,14 +1,14 @@
 # 88 Format packages: representation and dropped data
 
-App brief 88 owns this work. Packages: `webvtt`, `ass`, `sbv`, `sami`, `microdvd`, `xliff`, `csv`, `i18n-json`
-(next to `subrip`). Each is one `handler.js` with the sole ES-module default and no host
+App brief 88 owns this work. Packages: `webvtt`, `ass`, `sbv`, `sami`, `microdvd`, `xliff`, `csv`, `i18n-json`,
+`tmx`, `glossary-csv` (next to `subrip`). Each is one `handler.js` with the sole ES-module default and no host
 capability. A package cannot import a shared module, so the subtitle packages and the tabular
 packages each carry a copy of one prelude; `tests/formats/packages.test.mjs` keeps the copies equal.
 
 ## Left out
 
 - MicroDVD export: `FormatExportRequest` carries no frame rate, so the package imports only.
-- XLSX (brief 75's writer path), TMX and glossary CSV (no typed terminology inputs yet).
+- XLSX (brief 75's writer path).
 - Binary subtitle input: the subtitle packages accept text only, like SubRip.
 
 ## Subtitle formats (exact ticks, whole units only)
@@ -70,3 +70,23 @@ and a cue the format cannot express, with `invalid_input` and `{ item }`.
 - i18n JSON: one language per file, nested or flat string values. The path is kept in
   `reference.unitId` so export rebuilds the nesting. Each brace group (ICU argument, plural block,
   `{{mustache}}`) is one opaque code. Non-string values are `unsupported_input`.
+
+## TMX and glossary CSV (target `terminology`)
+
+The manifest names what the file holds: `resources: ["memory"]` or `["glossary"]`. Languages come from
+the file; nothing is asked. An entry a package cannot use is counted under a reason and the rest of the
+file is still read or written: `incomplete` (a side is missing or blank), `languages` (missing, not a
+BCP 47 tag, or the same twice), `unsupported` (cannot be written in the format, or over the limits),
+`draft` (the format has no status). A broken file is an error with a position. Text only: the app
+decodes UTF-8 and UTF-16; anything else arrives as bytes and is refused.
+
+- TMX, extension `tmx`: reads 1.1 to 1.4b, writes `version="1.4"` (what the 1.4b DTD fixes) with one `tu`
+  per entry. A unit with several target variants gives several entries. The source is `tu srclang`, then
+  the header's; `*all*` or none means the first variant; `en` finds `en-US` when nothing else fits.
+  `en_US` reads as `en-US`. Dropped: `bpt`, `ept`, `ph`, `it`, `ut` with their content, notes, props, dates,
+  users. A DOCTYPE that only names the DTD is passed over, one with declarations is refused, so no
+  entity is ever expanded. Characters XML 1.0 cannot carry leave an entry out of the export.
+- Glossary CSV, extension `csv`: `sourceLanguage,targetLanguage,term,approvedTranslation,forbiddenVariants,caseSensitive,domainTags`,
+  any order, the last three optional; `|` separates variants and tags. An unknown column is refused. Rows
+  read as approved, so drafts stay out of the export. Written with a BOM and commas; read with `,` `;` or
+  tab. The 2.x column names and its notes column are not read.

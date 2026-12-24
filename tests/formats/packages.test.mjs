@@ -27,7 +27,10 @@ test('every format package has a valid v1 manifest, an entry and EN/DE/FR locale
     assert.ok(Object.values(manifest.limits).every((value) => Number.isSafeInteger(value) && value > 0));
     assert.ok(existsSync(join(directory, manifest.entry)) && /^[\w.-]+$/.test(manifest.entry));
     const { format } = manifest;
-    assert.ok(['media-subtitle', 'document-tabular'].includes(format.target));
+    assert.ok(['media-subtitle', 'document-tabular', 'terminology'].includes(format.target));
+    // Which resources a terminology package reads and writes; no other target has any.
+    assert.equal(Object.hasOwn(format, 'resources'), format.target === 'terminology', name);
+    if (format.resources) assert.ok(format.resources.length === 1 && ['memory', 'glossary'].includes(format.resources[0]));
     assert.ok(format.directions.length && new Set(format.directions).size === format.directions.length
       && format.directions.every((direction) => ['import', 'export'].includes(direction)));
     assert.ok(format.extensions.length && new Set(format.extensions).size === format.extensions.length
@@ -43,7 +46,8 @@ test('every format package has a valid v1 manifest, an entry and EN/DE/FR locale
 
 // The packages cannot import a shared module, so each carries a copy of its prelude. Keep the copies equal.
 test('shared preludes are identical across the packages that carry them', () => {
-  for (const [marker, members] of [['subtitle', ['webvtt', 'ass', 'sbv', 'sami']], ['tabular', ['xliff', 'csv', 'i18n-json']]]) {
+  for (const [marker, members] of [['subtitle', ['webvtt', 'ass', 'sbv', 'sami']], ['tabular', ['xliff', 'csv', 'i18n-json']],
+    ['terminology', ['tmx', 'glossary-csv']]]) {
     const preludes = members.map((name) => {
       const source = readFileSync(join(root, name, 'handler.js'), 'utf8');
       const start = source.indexOf(`// ---- shared ${marker} prelude`), end = source.indexOf('// ---- end of shared prelude ----');
@@ -52,4 +56,14 @@ test('shared preludes are identical across the packages that carry them', () => 
     });
     assert.ok(preludes.every((prelude) => prelude === preludes[0]), marker);
   }
+});
+
+test('both CSV packages read rows the same way', () => {
+  const [table, glossary] = ['csv', 'glossary-csv'].map((name) => {
+    const source = readFileSync(join(root, name, 'handler.js'), 'utf8');
+    const start = source.indexOf('function records(text) {');
+    assert.ok(start >= 0, name);
+    return source.slice(start, source.indexOf('\n}\n', start));
+  });
+  assert.equal(table, glossary);
 });

@@ -5,7 +5,7 @@ ES-module entry and explicit results. The synthetic foundation audit package als
 including the structured host.data.read response. A development-only builder now produces signed fixture catalogs/archives; the app proof installs
 those in a temporary profile. Product broker/host and release publication remain open.
 
-Format packages: SubRip, WebVTT, ASS/SSA, SBV, SAMI, MicroDVD, XLIFF, CSV and i18n JSON; see docs/briefs/88-format-packages.md.
+Format packages: SubRip, WebVTT, ASS/SSA, SBV, SAMI, MicroDVD, XLIFF, CSV, i18n JSON, TMX and glossary CSV; see docs/briefs/88-format-packages.md.
 Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
