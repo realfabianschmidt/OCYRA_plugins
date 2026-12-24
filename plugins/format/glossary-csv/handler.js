@@ -21,7 +21,8 @@ function languageTag(raw) {
   return tags.get(text);
 }
 function checkedTag(text) {
-  const match = text.length <= 255 ? TAG.exec(text.toLowerCase()) : null;
+  // ASCII first: lower case would turn some other letters into ASCII ones.
+  const match = /^[A-Za-z0-9-]{1,255}$/.test(text) ? TAG.exec(text.toLowerCase()) : null;
   if (!match) return null;
   const variants = (match[1] ?? '').split('-').slice(1);
   const singletons = (match[2] ?? '').split('-').filter((part) => part.length === 1);
@@ -74,13 +75,14 @@ function terminologyPlugin({ read, write }) {
   };
 }
 // ---- end of shared prelude ----
-// Glossary as CSV (RFC 4180), one term per row, columns by header name in any order: sourceLanguage,
-// targetLanguage, term and approvedTranslation are required; forbiddenVariants, caseSensitive and
-// domainTags may be missing. `|` separates variants and tags; caseSensitive is true, false or empty.
+// Glossary as CSV (RFC 4180), one term per row, seven columns by header name in any order. All are
+// required, because an import replaces a known term: a column that is missing would silently empty
+// that field. `|` separates variants and tags; caseSensitive is true, false or empty.
 // The delimiter is the one of , ; or tab that the header row uses. An unknown column is refused rather
 // than lost. Spaces around a value are not part of it. CSV has no status: every row reads as approved,
 // and a draft stays out of an export. Export writes UTF-8 with a BOM (spreadsheets need it), commas and
-// CRLF rows. A term that would not come back the same, such as a variant with a `|`, stays out too.
+// CRLF rows. A value that a spreadsheet would run as a formula gets a leading
+// apostrophe, which an import takes off again. A term that would not come back the same, such as a variant with a `|`, stays out too.
 function records(text) {
   const header = text.split('\n', 1)[0];
   const counts = [',', ';', '\t'].map((delimiter) => {
@@ -122,7 +124,6 @@ function records(text) {
   return rows;
 }
 const COLUMNS = ['sourceLanguage', 'targetLanguage', 'term', 'approvedTranslation', 'forbiddenVariants', 'caseSensitive', 'domainTags'];
-const REQUIRED = 4;
 const list = (value) => [...new Set(value.split('|').map((part) => part.trim()).filter((part) => !blank(part)))];
 const tagFits = (tag) => !/[\x00-\x1F\x7F-\x9F]/.test(tag) && utf8Length(tag) <= 64;
 function read(text, skip) {
@@ -130,13 +131,12 @@ function read(text, skip) {
   const names = header.cells.map((name) => name.trim().toLowerCase());
   while (names.length && !names[names.length - 1]) names.pop();
   const where = COLUMNS.map((column) => names.indexOf(column.toLowerCase()));
-  if (where.slice(0, REQUIRED).includes(-1) || new Set(names).size !== names.length
-      || names.length !== where.filter((index) => index >= 0).length) reject('invalid_input', { line: 1 });
+  if (where.includes(-1) || names.length !== COLUMNS.length) reject('invalid_input', { line: 1 });
   const terms = [];
   for (const { cells, line } of rows) {
     if (cells.every((cell) => blank(cell))) continue;
-    if (cells.slice(names.length).some((cell) => !blank(cell))) reject('invalid_input', { line });
-    const [source, target, term, approvedTranslation, variants, sensitive, domains] = where.map((index) => (cells[index] ?? '').trim());
+    if (cells.length < names.length || cells.slice(names.length).some((cell) => !blank(cell))) reject('invalid_input', { line });
+    const [source, target, term, approvedTranslation, variants, sensitive, domains] = where.map((index) => plain(cells[index].trim()));
     const sourceLanguage = languageTag(source), targetLanguage = languageTag(target);
     const forbiddenVariants = list(variants), domainTags = list(domains), caseSensitive = sensitive.toLowerCase();
     if (blank(term) || blank(approvedTranslation)) skip('incomplete');
@@ -148,6 +148,9 @@ function read(text, skip) {
   }
   return { resource: 'glossary', terms };
 }
+// `=1+1` is written as `'=1+1` and `'=1+1` as `''=1+1`, so every value comes back as it was.
+const guarded = (value) => (/^'*[=+\-@]/.test(value) ? `'${value}` : value);
+const plain = (value) => (/^'+[=+\-@]/.test(value) ? value.slice(1) : value);
 const cell = (value) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 function write({ terms }, skip) {
   const rows = [COLUMNS];
@@ -159,6 +162,6 @@ function write({ terms }, skip) {
     else rows.push([term.sourceLanguage, term.targetLanguage, term.term, term.approvedTranslation, term.forbiddenVariants.join('|'),
       String(term.caseSensitive), term.domainTags.join('|')]);
   }
-  return { filename: 'glossary.csv', mediaType: 'text/csv', content: '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n' };
+  return { filename: 'glossary.csv', mediaType: 'text/csv', content: '\uFEFF' + rows.map((row) => row.map((value) => cell(guarded(value))).join(',')).join('\r\n') + '\r\n' };
 }
 export default terminologyPlugin({ read, write });

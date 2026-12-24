@@ -82,11 +82,13 @@ decodes UTF-8 and UTF-16; anything else arrives as bytes and is refused.
 
 - TMX, extension `tmx`: reads 1.1 to 1.4b, writes `version="1.4"` (what the 1.4b DTD fixes) with one `tu`
   per entry. A unit with several target variants gives several entries. The source is `tu srclang`, then
-  the header's; `*all*` or none means the first variant; `en` finds `en-US` when nothing else fits.
+  the header's; `*all*`, none or an empty one means the first variant; `en` finds `en-US` when nothing else fits.
   `en_US` reads as `en-US`. Dropped: `bpt`, `ept`, `ph`, `it`, `ut` with their content, notes, props, dates,
   users. A DOCTYPE that only names the DTD is passed over, one with declarations is refused, so no
   entity is ever expanded. Characters XML 1.0 cannot carry leave an entry out of the export.
 - Glossary CSV, extension `csv`: `sourceLanguage,targetLanguage,term,approvedTranslation,forbiddenVariants,caseSensitive,domainTags`,
-  any order, the last three optional; `|` separates variants and tags. An unknown column is refused. Rows
+  any order, all required: an import replaces a known term, so a missing column would empty that field.
+  `|` separates variants and tags. An unknown column is refused. A value starting with `=`, `+`, `-` or `@`
+  is written with a leading apostrophe, so no spreadsheet runs it, and read without it. Rows
   read as approved, so drafts stay out of the export. Written with a BOM and commas; read with `,` `;` or
   tab. The 2.x column names and its notes column are not read.

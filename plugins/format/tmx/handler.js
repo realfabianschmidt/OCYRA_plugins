@@ -21,7 +21,8 @@ function languageTag(raw) {
   return tags.get(text);
 }
 function checkedTag(text) {
-  const match = text.length <= 255 ? TAG.exec(text.toLowerCase()) : null;
+  // ASCII first: lower case would turn some other letters into ASCII ones.
+  const match = /^[A-Za-z0-9-]{1,255}$/.test(text) ? TAG.exec(text.toLowerCase()) : null;
   if (!match) return null;
   const variants = (match[1] ?? '').split('-').slice(1);
   const singletons = (match[2] ?? '').split('-').filter((part) => part.length === 1);
@@ -75,7 +76,7 @@ function terminologyPlugin({ read, write }) {
 }
 // ---- end of shared prelude ----
 // TMX 1.4b (and the older 1.x files with the same elements). Each target variant of a unit becomes one
-// entry. The source is the variant in the unit's srclang, else in the header's; `*all*` or none means the
+// entry. The source is the variant in the unit's srclang, else in the header's; `*all*`, none or an empty one means the
 // unit's first variant. A srclang without its region or script (`en` for `en-US`) is matched when only one
 // variant fits. Inline codes (bpt, ept, ph, it, ut) are dropped with their content, `hi` keeps its text;
 // line ends read as \n. Also dropped: header, notes, props, segtype, dates, users and usage counts.
@@ -206,9 +207,9 @@ function read(source, skip) {
 }
 
 function pairs({ source: named, variants }, headerLanguage, entries, skip) {
-  const wanted = named ?? headerLanguage ?? '*all*';
+  const wanted = named?.trim() || headerLanguage?.trim() || '*all*';
   let source = variants[0];
-  if (wanted !== '*all*') {
+  if (wanted.toLowerCase() !== '*all*') {
     const tag = languageTag(wanted), primary = (language) => language.toLowerCase().split('-')[0];
     const known = tag ? variants.filter(({ language }) => language) : [];
     const near = known.filter(({ language }) => primary(language) === primary(tag));

@@ -43,6 +43,7 @@ test('tmx: the source is the unit language, then the header one, then the first 
   assert.equal(await source(`<tu srclang="de">${both}</tu>`), 'zwei');
   assert.equal(await source(`<tu srclang="*all*">${both}</tu>`), 'zwei');
   assert.equal(await source(`<tu>${both}</tu>`, 'srclang="*all*"'), 'zwei');
+  assert.equal(await source(`<tu srclang="">${both}</tu>`, 'srclang="*ALL*"'), 'zwei');
   assert.equal(await source(`<tu>${both}</tu>`, 'segtype="block"'), 'zwei');
   // Two regional variants: which one is meant is not guessed.
   assert.deepEqual((await memory(body(`<tu>${both}${tuv('en-GB', 'two')}</tu>`))).skipped, [{ reason: 'languages', count: 1 }]);
@@ -61,7 +62,7 @@ test('tmx: what cannot be used is counted and the rest is read', async () => {
 test('tmx: language tags follow the structure the app accepts', async () => {
   const accepted = async (tag) => (await memory(body(`<tu>${tuv('en', 'a')}${tuv(tag, 'b')}</tu>`))).items.entries.length === 1;
   for (const tag of ['de', 'zh-cmn-Hans-CN', 'es-419', 'sl-rozaj-biske', 'de-1996', 'de-DE-u-co-phonebk', 'x-own', 'en-a-bb-x-a', 'gsw']) assert.ok(await accepted(tag), tag);
-  for (const tag of ['', 'd', 'de-', 'de-DE-DE', 'de-1996-1996', 'de-a-bb-a-cc', 'de-u', 'de-x', 'abcd-efg', 'toolongtag', 'dé']) assert.ok(!(await accepted(tag)), tag);
+  for (const tag of ['', 'd', 'de-', 'de-DE-DE', 'de-1996-1996', 'de-a-bb-a-cc', 'de-u', 'de-x', 'abcd-efg', 'toolongtag', 'dé', '\u212Ao']) assert.ok(!(await accepted(tag)), tag);
 });
 
 test('tmx: an entry XML cannot carry stays out of the export', async () => {
@@ -100,11 +101,18 @@ test('glossary csv: terms come back exactly and drafts stay out', async () => {
 });
 
 test('glossary csv: a hand-made file, any column order, delimiter and spacing', async () => {
-  const { items, skipped } = await terms('Term;ApprovedTranslation;sourcelanguage;targetLanguage;ForbiddenVariants;caseSensitive;;\n'
-    + ' invoice ;Rechnung;en_US;de; Faktura | Beleg ||Beleg;TRUE;;\n;;;;;;;\nshort;kurz;en;de\n;x;en;de\nx;y;en;en-\nx;y;en;de;;maybe\n');
+  const { items, skipped } = await terms('Term;ApprovedTranslation;sourcelanguage;targetLanguage;ForbiddenVariants;caseSensitive;domainTags;\n'
+    + ' invoice ;Rechnung;en_US;de; Faktura | Beleg ||Beleg;TRUE;;\n;;;;;;;\nshort;kurz;en;de;;;\n;x;en;de;;;\nx;y;en;en-;;;\nx;y;en;de;;maybe;\n');
   assert.deepEqual(items.terms, [term({ sourceLanguage: 'en-US', forbiddenVariants: ['Faktura', 'Beleg'], caseSensitive: true }),
     term({ term: 'short', approvedTranslation: 'kurz' })]);
   assert.deepEqual(skipped, [{ reason: 'incomplete', count: 1 }, { reason: 'languages', count: 1 }, { reason: 'unsupported', count: 1 }]);
+});
+
+test('glossary csv: no value starts a formula, and each comes back', async () => {
+  const kept = ['=1+1', "'=1+1", '-ing', '@home', "'tis"].map((name) => term({ term: name, forbiddenVariants: [`${name}x`] }));
+  const { artifact } = await write(glossary, { resource: 'glossary', terms: kept });
+  assert.doesNotMatch(artifact.file.data.content, /(?:^|,)"?[=+\-@]/m);
+  assert.deepEqual((await terms(artifact.file.data.content)).items.terms, kept);
 });
 
 test('glossary csv: limits of the app are kept', async () => {
@@ -118,7 +126,8 @@ test('glossary csv: limits of the app are kept', async () => {
 test('glossary csv: a file with other columns or broken rows is refused', async () => {
   for (const [content, expected] of [
     ['key,source,de\na,b,c\n', fail('invalid_input', { line: 1 })], [`${HEADER},notes\n`, fail('invalid_input', { line: 1 })],
-    [`${HEADER},term\n`, fail('invalid_input', { line: 1 })], [HEADER, fail('empty_input')], [' \n', fail('empty_input')],
+    [`${HEADER},term\n`, fail('invalid_input', { line: 1 })], [HEADER.replace(',forbiddenVariants', ''), fail('invalid_input', { line: 1 })], [`${HEADER}\nen,de,a,b\n`, fail('invalid_input', { line: 2 })],
+    [HEADER, fail('empty_input')], [' \n', fail('empty_input')],
     [`${HEADER}\nen,de,"a,b\n`, fail('invalid_input', { line: 2 })], [`${HEADER}\nen,de,a,b,,,,extra\n`, fail('invalid_input', { line: 2 })],
   ]) assert.deepEqual(await glossary(request(content)), expected, content);
 });
