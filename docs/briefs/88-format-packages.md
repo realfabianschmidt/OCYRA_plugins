@@ -1,13 +1,13 @@
 # 88 Format packages: representation and dropped data
 
-App brief 88 owns this work. Packages: `webvtt`, `ass`, `sbv`, `sami`, `xliff`, `csv`, `i18n-json`
+App brief 88 owns this work. Packages: `webvtt`, `ass`, `sbv`, `sami`, `microdvd`, `xliff`, `csv`, `i18n-json`
 (next to `subrip`). Each is one `handler.js` with the sole ES-module default and no host
 capability. A package cannot import a shared module, so the subtitle packages and the tabular
 packages each carry a copy of one prelude; `tests/formats/packages.test.mjs` keeps the copies equal.
 
 ## Left out
 
-- MicroDVD: needs the frame-rate field in `FormatImportRequest` first (app, brief 88 slice 4).
+- MicroDVD export: `FormatExportRequest` carries no frame rate, so the package imports only.
 - XLSX (brief 75's writer path), TMX and glossary CSV (no typed terminology inputs yet).
 - Binary subtitle input: the subtitle packages accept text only, like SubRip.
 
@@ -22,6 +22,20 @@ and a cue the format cannot express, with `invalid_input` and `{ item }`.
 | ASS/SSA | Start, End, Text with override tags (`{\an8}`, `{\i1}`) and `\N` as a line break | other Dialogue columns (layer, style, name, margins, effect), Comment lines, every section but [Events]; export writes one Default style |
 | SBV | start, end, text | nothing (no style data) |
 | SAMI | SYNC start, P text, `<br>` as line break, inline tags | STYLE block, P class, everything outside SYNC; a cue ends at the next SYNC; an unclosed last cue and several P per SYNC are refused; export refuses overlapping cues |
+
+## MicroDVD (import only, extension `sub`)
+
+- The frame rate is always the request's `frameRate`; without one the answer is
+  `frame_rate_required`, after the file itself was read. A rate in the file never replaces it.
+- A first line `{1}{1}<rate>` or `{0}{0}<rate>` is a declaration. A whole number or one decimal must
+  equal the chosen rate; two or more decimals may be the chosen rate rounded (23.976 and 23.98 for
+  24000/1001). Anything else is `invalid_input` at that line.
+- `frame * 254016000000 * denominator / numerator` must be a whole tick (all common rates are),
+  otherwise `unsupported_input`.
+- `|` becomes a line break; `{y:i}`, `{c:$0000FF}` and the other codes stay in the cue text.
+  Dropped: the declaration line and a `{DEFAULT}{}` style line before the first cue.
+- Refused: a missing end frame, an end not after its start, an empty text, any other line, more than
+  3600 cues. Text input only.
 
 ## XLIFF 1.2 and 2.0/2.1: closing GP03-D02 and D03
 
