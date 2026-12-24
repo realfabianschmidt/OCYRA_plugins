@@ -10,7 +10,6 @@ const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 
 const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
 const HOSTS = {
   'translation-plugin-deepl': ['api.deepl.com', 'api-free.deepl.com'],
-  'speech-plugin-whisper': ['api.openai.com'],
   'speech-plugin-voxtral': ['api.mistral.ai'],
 };
 const packages = ['translation', 'speech'].flatMap((family) => (existsSync(join('plugins', family))

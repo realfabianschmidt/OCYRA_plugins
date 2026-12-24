@@ -51,34 +51,11 @@ Not confirmed: the 50 texts per request (the current API reference names only th
 is kept as the safe bound), whether custom instructions work on the free plan, and how DeepL
 escapes characters in XML (standard XML escaping is assumed).
 
-## speech/whisper
+## Not offered: OpenAI Whisper
 
-Sends: the audio (by its name; the host adds the bytes), `model=whisper-1`,
-`response_format=verbose_json`, `timestamp_granularities[]` word and segment, the language (setting,
-else the request's, primary subtag) and the terms as `prompt`.
-
-- **OpenAI shuts `whisper-1` down on 2027-02-26.** Its replacement `gpt-transcribe` answers with
-  text only, without times, so it cannot serve this role. The package needs a new decision before
-  then.
-- Limits: 25 MB per file. The manifest declares 25,000,000 bytes and 780 s (WAV at 32,000 bytes a
-  second).
-- Times are seconds, rounded to whole milliseconds. Segments are sorted, cut at the end of the
-  audio, and at least 1 ms long; a word goes to the last segment starting before its middle and is
-  cut to it. Dropped: blank segments and words, segments starting after the audio, the detected
-  language (an English name, not a tag), probabilities and tokens.
-- The prompt limit is 224 tokens; the package sends at most 224 UTF-8 bytes of whole terms, which
-  cannot exceed it. Further terms are left out.
-- 429 with a balance or spend limit code is `provider_rejected`, other 429 `provider_unavailable`.
-
-Sources, read 2026-12-24:
-
-- https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create
-  (fields, verbose_json)
-- https://developers.openai.com/api/docs/guides/speech-to-text (25 MB, 224 tokens)
-- https://developers.openai.com/api/docs/deprecations (shutdown date)
-- https://developers.openai.com/api/docs/guides/error-codes (status and error codes)
-
-Not confirmed: whether 25 MB means 10^6 or 2^20 bytes (the smaller is declared).
+A package for `whisper-1` existed until 2026-12-24. OpenAI shuts that model down on 2027-02-26
+([deprecations](https://developers.openai.com/api/docs/deprecations)), and its replacement answers
+without times, so it cannot serve this role. The owner dropped it from release 1.
 
 ## speech/voxtral
 
@@ -92,7 +69,7 @@ default), the language (setting, else the request's) and up to 100 terms as `con
   several pieces the same label need not be the same person.
 - A language outside Voxtral's list is `unsupported_input` (`nb` and `nn` are sent as `no`, `fil` as
   `tl`). Without a language the model detects it, and a returned code is passed on.
-- Times as in Whisper: whole milliseconds, sorted, inside the audio. Dropped: blank segments,
+- Times are whole milliseconds, sorted, inside the audio. Dropped: blank segments,
   `score`, `usage`, the full `text`.
 - Spend limit codes 2300 and 2309 to 2313 are `provider_rejected`; other 429 `provider_unavailable`.
 

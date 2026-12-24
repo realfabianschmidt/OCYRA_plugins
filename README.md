@@ -6,7 +6,7 @@ including the structured host.data.read response. A development-only builder now
 those in a temporary profile. Product broker/host and release publication remain open.
 
 Format packages: SubRip, WebVTT, ASS/SSA, SBV, SAMI, MicroDVD, XLIFF, CSV and i18n JSON; see docs/briefs/88-format-packages.md.
-Provider packages: DeepL, Whisper (OpenAI API) and Voxtral; see docs/briefs/86-provider-packages.md.
+Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
 Also npm run test:reference:gp03 -- --reference <app GP03 directory>. The reference path is an explicit checkout argument; no app source is copied here.
