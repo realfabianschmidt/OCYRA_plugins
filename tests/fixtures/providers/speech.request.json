@@ -1,0 +1,6 @@
+{
+  "audio": { "id": "audio-1", "mediaType": "audio/wav", "byteLength": 320044, "durationTicks": "2540160000000" },
+  "language": "en-US",
+  "terms": ["Northwind", "Alder Creek Design"],
+  "settings": {}
+}

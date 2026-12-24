@@ -1,0 +1,4 @@
+{
+  "title": "Whisper (API OpenAI)",
+  "description": "Transcrire avec l'API Whisper d'OpenAI. Votre audio est envoyé à OpenAI."
+}
