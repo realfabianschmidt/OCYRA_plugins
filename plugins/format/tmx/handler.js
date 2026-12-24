@@ -110,6 +110,20 @@ function read(source, skip) {
     }
     return found;
   };
+  // Most tags of a file are the same few, so each is parsed once.
+  const known = new Map();
+  const tagAt = (offset) => {
+    const text = source.slice(offset, source.indexOf('>', offset) + 1);
+    const seen = known.get(text);
+    if (seen) return seen;
+    OPEN.lastIndex = offset;
+    const match = OPEN.exec(source);
+    if (!match) fail(offset);
+    const tag = { name: match[1], raw: match[2], empty: Boolean(match[3]), length: match[0].length };
+    if (known.size < 1000 && match[0] === text) known.set(text, tag);
+    return tag;
+  };
+  const named = (tag, offset) => (tag.attributes ??= attributes(tag.raw, offset));
   let at = 0;
   if (source.startsWith('<?xml')) {
     const end = source.indexOf('?>');
@@ -121,21 +135,22 @@ function read(source, skip) {
   const entries = [], stack = [];
   // `segment` collects the text of the open seg; `hidden` is the depth at which a code began.
   let rooted = false, headerLanguage, unit = null, variant = null, segment = null, hidden = 0;
-  const open = (name, raw, offset) => {
+  const open = (tag, offset) => {
+    const { name } = tag;
     const parent = stack[stack.length - 1];
     if (!stack.length) {
       if (rooted || name !== 'tmx') fail(offset);
       rooted = true;
-      const { version } = attributes(raw, offset);
+      const { version } = named(tag, offset);
       if (version === undefined) fail(offset);
       if (!/^1\.[1-4]b?$/.test(version)) reject('unsupported_version');
     } else if (segment !== null) {
       if (!hidden && CODES.has(name)) hidden = stack.length + 1;
-    } else if (name === 'header' && parent === 'tmx') headerLanguage = attributes(raw, offset).srclang;
-    else if (name === 'tu' && parent === 'body') unit = { source: attributes(raw, offset).srclang, variants: [] };
+    } else if (name === 'header' && parent === 'tmx') headerLanguage = named(tag, offset).srclang;
+    else if (name === 'tu' && parent === 'body') unit = { source: named(tag, offset).srclang, variants: [] };
     else if (name === 'tuv' && parent === 'tu' && unit) {
-      const named = attributes(raw, offset);
-      variant = { language: languageTag(named['xml:lang'] ?? named.lang), text: null };
+      const attribute = named(tag, offset);
+      variant = { language: languageTag(attribute['xml:lang'] ?? attribute.lang), text: null };
       unit.variants.push(variant);
     } else if (name === 'seg' && parent === 'tuv' && variant) {
       if (variant.text !== null) fail(offset);
@@ -179,12 +194,11 @@ function read(source, skip) {
       if (stack.length || rooted || !DOCTYPE.test(source)) reject('unsupported_input', { line: source.slice(0, at).split('\n').length });
       at = DOCTYPE.lastIndex;
     } else {
-      OPEN.lastIndex = at;
-      const match = OPEN.exec(source);
-      if (!match || stack.length > 200) fail(at);
-      open(match[1], match[2], at);
-      if (match[3]) close(match[1]); else stack.push(match[1]);
-      at = OPEN.lastIndex;
+      if (stack.length > 200) fail(at);
+      const tag = tagAt(at);
+      open(tag, at);
+      if (tag.empty) close(tag.name); else stack.push(tag.name);
+      at += tag.length;
     }
   }
   if (stack.length || !rooted) fail(source.length);
