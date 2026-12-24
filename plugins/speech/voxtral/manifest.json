@@ -1,0 +1,87 @@
+{
+  "id": "speech-plugin-voxtral",
+  "name": "Voxtral (Mistral API)",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "speech.transcription",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.http",
+      "hosts": [
+        "api.mistral.ai"
+      ]
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 1,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Transcribe with Mistral's Voxtral Transcribe 3. Audio is sent to Mistral.",
+  "family": "speech",
+  "settings_schema": [
+    {
+      "key": "apiKey",
+      "label": "Mistral API key",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "min_length": 1,
+        "max_length": 512,
+        "secret": true
+      }
+    },
+    {
+      "key": "model",
+      "label": "Model",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "voxtral-mini-transcribe-3",
+          "voxtral-small-transcribe-3"
+        ],
+        "default": "voxtral-mini-transcribe-3"
+      }
+    },
+    {
+      "key": "language",
+      "label": "Spoken language (ISO 639 code, empty for the project's)",
+      "required": false,
+      "schema": {
+        "type": "string",
+        "min_length": 0,
+        "max_length": 8,
+        "secret": false,
+        "default": ""
+      }
+    },
+    {
+      "key": "diarize",
+      "label": "Label speakers",
+      "required": false,
+      "schema": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  ],
+  "audioInput": {
+    "mediaTypes": [
+      "audio/wav"
+    ],
+    "maxBytes": 67108864,
+    "maxDurationMs": 1800000
+  },
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

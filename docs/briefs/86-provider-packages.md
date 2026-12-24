@@ -79,3 +79,32 @@ Sources, read 2026-12-24:
 - https://developers.openai.com/api/docs/guides/error-codes (status and error codes)
 
 Not confirmed: whether 25 MB means 10^6 or 2^20 bytes (the smaller is declared).
+
+## speech/voxtral
+
+Sends: the audio (by its name), `model` (`voxtral-mini-transcribe-3`, default, or
+`voxtral-small-transcribe-3`), `timestamp_granularities=segment`, `diarize` (setting, on by
+default), the language (setting, else the request's) and up to 100 terms as `context_bias`.
+
+- Limits: Mistral takes up to 2 GB and more than an hour; the audio shares a 65,536-token context
+  with the terms. The manifest declares what one host call can carry: 64 MiB and 30 minutes.
+- No word times exist. Speaker labels (`speaker_1`) hold within one call only, so for audio sent in
+  several pieces the same label need not be the same person.
+- A language outside Voxtral's list is `unsupported_input` (`nb` and `nn` are sent as `no`, `fil` as
+  `tl`). Without a language the model detects it, and a returned code is passed on.
+- Times as in Whisper: whole milliseconds, sorted, inside the audio. Dropped: blank segments,
+  `score`, `usage`, the full `text`.
+- Spend limit codes 2300 and 2309 to 2313 are `provider_rejected`; other 429 `provider_unavailable`.
+
+Sources, read 2026-12-24:
+
+- https://docs.mistral.ai/studio/audio/speech-to-text/transcribe-files (models, fields, response)
+- https://docs.mistral.ai/api/endpoint/audio/transcriptions (response schema)
+- https://docs.mistral.ai/studio/audio/specs-and-limits/limits (2 GB, 65,536 tokens, 413)
+- https://docs.mistral.ai/studio/audio/specs-and-limits/languages.md (language codes)
+- https://docs.mistral.ai/studio/audio/speech-to-text/diarize-speakers (speaker labels)
+- https://docs.mistral.ai/resources/error-glossary.md (status and spend limit codes)
+
+Not confirmed: the list of accepted audio formats (the examples upload WAV); a maximum number of
+`context_bias` entries (the pages read differ, 100 is kept); whether the version names ending in
+`-3-0` on the model pages are preferable to the names used here, which the transcription guide uses.
