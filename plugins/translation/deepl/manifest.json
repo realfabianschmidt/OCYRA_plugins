@@ -1,0 +1,92 @@
+{
+  "id": "translation-plugin-deepl",
+  "name": "DeepL",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "translation",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.http",
+      "hosts": [
+        "api.deepl.com",
+        "api-free.deepl.com"
+      ]
+    },
+    {
+      "kind": "host.terminology"
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 50,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Translate with the DeepL API. Texts are sent to DeepL.",
+  "family": "translation",
+  "settings_schema": [
+    {
+      "key": "plan",
+      "label": "DeepL API plan",
+      "required": true,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "free",
+          "pro"
+        ],
+        "default": "free"
+      }
+    },
+    {
+      "key": "apiKey",
+      "label": "DeepL API key",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "min_length": 1,
+        "max_length": 256,
+        "secret": true
+      },
+      "credential": {
+        "header": "Authorization",
+        "prefix": "DeepL-Auth-Key "
+      }
+    },
+    {
+      "key": "formality",
+      "label": "Formality",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "default",
+          "prefer_more",
+          "prefer_less",
+          "more",
+          "less"
+        ],
+        "default": "default"
+      }
+    },
+    {
+      "key": "terminology",
+      "label": "Send matching terms as instructions",
+      "required": false,
+      "schema": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  ],
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

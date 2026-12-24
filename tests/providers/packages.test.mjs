@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+// Mirrors the Rust PluginManifestV1 rules for a provider package, as tests/formats/packages.test.mjs
+// does for format packages.
+const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'capabilities', 'limits',
+  'description', 'family', 'settings_schema', 'audioInput', 'locales'];
+const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
+const HOSTS = {
+  'translation-plugin-deepl': ['api.deepl.com', 'api-free.deepl.com'],
+  'speech-plugin-whisper': ['api.openai.com'],
+  'speech-plugin-voxtral': ['api.mistral.ai'],
+};
+const packages = ['translation', 'speech'].flatMap((family) => (existsSync(join('plugins', family))
+  ? readdirSync(join('plugins', family)).map((name) => ({ family, name, directory: join('plugins', family, name) })) : []));
+const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+test('every provider package has a valid v1 manifest, declared hosts and EN/DE/FR locales', () => {
+  assert.ok(packages.length);
+  for (const { family, name, directory } of packages) {
+    const manifest = read(join(directory, 'manifest.json'));
+    const speech = family === 'speech';
+    assert.ok(Object.keys(manifest).every((key) => KEYS.includes(key)), name);
+    assert.equal(manifest.id, `${family}-plugin-${name}`);
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(manifest.plugin_api_version, 1);
+    assert.deepEqual([manifest.role, manifest.family, manifest.runtime],
+      [speech ? 'speech.transcription' : 'translation', family, { mode: 'quickjs' }]);
+    assert.ok(existsSync(join(directory, manifest.entry)));
+    assert.deepEqual(manifest.capabilities[0], { kind: 'host.http', hosts: HOSTS[manifest.id] });
+    assert.deepEqual(manifest.capabilities.slice(1), speech ? [] : [{ kind: 'host.terminology' }]);
+    assert.deepEqual(Object.keys(manifest.limits).sort(), [...LIMITS].sort());
+    assert.ok(Object.values(manifest.limits).every((value) => Number.isSafeInteger(value) && value > 0));
+    assert.ok(manifest.limits.timeoutMs <= 600000 && manifest.limits.memoryBytes <= 256 * 1024 * 1024);
+    assert.equal(Boolean(manifest.audioInput), speech);
+    if (speech) {
+      const { mediaTypes, maxBytes, maxDurationMs } = manifest.audioInput;
+      assert.deepEqual(mediaTypes, ['audio/wav']);
+      assert.ok(maxBytes >= 400000 && maxBytes <= 64 * 1024 * 1024);
+      assert.ok(maxDurationMs >= 10000 && maxDurationMs <= 3600000);
+    }
+    const keys = manifest.settings_schema.map((field) => field.key);
+    assert.equal(new Set(keys).size, keys.length);
+    const secrets = manifest.settings_schema.filter((field) => field.schema.secret);
+    assert.deepEqual(secrets.map((field) => [field.key, field.required, 'default' in field.schema]), [['apiKey', true, false]]);
+    for (const field of manifest.settings_schema) {
+      if (field.schema.type === 'enum') assert.ok(field.schema.values.includes(field.schema.default), field.key);
+      if (field.credential) assert.ok(field.schema.secret && !field.credential.prefix.startsWith(' '));
+    }
+    assert.deepEqual(Object.keys(manifest.locales).sort(), ['de', 'en', 'fr']);
+    for (const path of Object.values(manifest.locales)) {
+      const bundle = read(join(directory, path));
+      assert.deepEqual(Object.keys(bundle).sort(), ['description', 'title']);
+      assert.ok(Object.values(bundle).every((value) => typeof value === 'string' && value));
+    }
+  }
+});
+
+// The packages cannot import a shared module, so each carries a copy of its prelude. Keep the copies equal.
+test('shared provider and speech preludes are identical', () => {
+  const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+  for (const [start, end, members] of [
+    ['// ---- shared provider prelude', '// ---- end of shared prelude ----', packages],
+    ['// ---- shared speech prelude', '// ---- end of speech prelude ----', packages.filter((item) => item.family === 'speech')],
+  ]) {
+    const preludes = members.map(({ name, directory }) => {
+      const text = section(readFileSync(join(directory, 'handler.js'), 'utf8'), start, end);
+      assert.ok(text.startsWith(start), name);
+      return text;
+    });
+    assert.ok(preludes.every((prelude) => prelude === preludes[0]), start);
+  }
+});

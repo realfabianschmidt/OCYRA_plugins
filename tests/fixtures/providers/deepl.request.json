@@ -1,0 +1,18 @@
+{
+  "sourceLanguage": "en-US",
+  "targetLanguage": "de",
+  "settings": { "plan": "free", "formality": "prefer_more", "terminology": true },
+  "units": [
+    { "id": "plain", "source": "Open the account & <settings>." },
+    { "id": "paired", "source": "Press <1>Save</1> {0}",
+      "markup": [
+        { "kind": "text", "text": "Press " },
+        { "kind": "code", "id": "<g id=\"1\">", "label": "<1>" },
+        { "kind": "text", "text": "Save" },
+        { "kind": "code", "id": "</g>", "label": "</1>" },
+        { "kind": "text", "text": " " },
+        { "kind": "code", "id": "<x id=\"0\"/>", "label": "{0}" }
+      ] },
+    { "id": "menu", "source": "File", "context": "Menu entry of a text editor", "maxLength": 8 }
+  ]
+}
