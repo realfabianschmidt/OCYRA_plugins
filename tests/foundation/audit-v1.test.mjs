@@ -10,6 +10,10 @@ test('audit manifest omits all format-only fields as required by the Rust SDK', 
   assert.equal(manifest.family, 'audit');
   assert.equal(manifest.role, 'audit.policy-provider');
 });
+test('the manifest offers exactly the profile the policy answers for', () => {
+  const policy = JSON.parse(readFileSync('plugins/audit/foundation-policy/policy.json', 'utf8'));
+  assert.deepEqual(manifest.auditProfiles, [{ id: policy.profileId, name: policy.profileName }]);
+});
 const content = readFileSync('plugins/audit/foundation-policy/policy.json', 'utf8');
 const host = { data: { read: async (request) => {
   assert.deepEqual(request, { path: 'policy.json' });

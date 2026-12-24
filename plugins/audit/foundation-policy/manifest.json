@@ -22,6 +22,12 @@
   },
   "description": "Synthetic foundation audit policy fixture.",
   "family": "audit",
+  "auditProfiles": [
+    {
+      "id": "foundation-fixture",
+      "name": "Synthetic foundation fixture"
+    }
+  ],
   "locales": {
     "en": "locales/en.json",
     "de": "locales/de.json",
