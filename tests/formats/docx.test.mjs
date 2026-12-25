@@ -91,11 +91,42 @@ test('what stays the same keeps its formatting, the rest takes that of the text 
 });
 
 test('a sentence Word cut into pieces of one formatting is one run', async () => {
-  const body = p(r('Har', '<w:b/><w:lang w:val="en-US"/>'), '<w:proofErr w:type="spellStart"/>', r('bour ', '<w:b/>'), '<w:bookmarkStart w:id="1" w:name="x"/>', r('report', '<w:b/><w:noProof/>'));
+  const body = p(r('Har', '<w:b/><w:lang w:val="en-US"/>'), '<w:proofErr w:type="spellStart"/>', r('bour ', '<w:b/>'), '<w:bookmarkStart w:id="1" w:name="x"/><w:bookmarkEnd w:id="1"/>', r('report', '<w:b/><w:noProof/>'));
   const [unit] = (await track(doc(body))).units;
   assert.deepEqual([unit.source, unit.anchor.runs], ['Harbour report', [{ start: 0, end: 14, kind: 'editable' }]]);
   const next = await edit(body, 'Hafenbericht');
-  assert.ok(next.includes('<w:bookmarkStart w:id="1" w:name="x"/>') && next.includes('>Hafenbericht<') && !/bour|report/.test(next));
+  assert.ok(next.includes('<w:bookmarkStart w:id="1" w:name="x"/><w:bookmarkEnd w:id="1"/>') && next.includes('>Hafenbericht<') && !/bour|report/.test(next));
+});
+
+test('text stays on its side of a picture and in the formatting words had', async () => {
+  const mark = '<w:r><w:footnoteReference w:id="2"/></w:r>', image = picture('inline'), tab = '<w:r><w:tab/></w:r>';
+  assert.equal(await edit(p(tab, image, r('Caption')), '\tLegende'), p(tab, image, r('Legende')));
+  assert.equal(await edit(p(r(' '), mark, r('Caption')), 'Eine Legende'), p('<w:r></w:r>', mark, r('Eine Legende')));
+  assert.equal(await edit(p(tab, r('Caption')), 'A\tCaption'), p('<w:r><w:t xml:space="preserve">A</w:t><w:tab/><w:t xml:space="preserve">Caption</w:t></w:r>', '<w:r></w:r>'));
+  assert.equal(await edit(p(tab, r('Title', '<w:b/>')), '\tTitel'), p(tab, r('Titel', '<w:b/>')));
+  // What is left of a space between two words stays where it was.
+  assert.equal(await edit(p(r('One'), r('  ', '<w:u/>'), r('two', '<w:b/>')), 'One two'), p(r('One'), r(' ', '<w:u/>'), r('two', '<w:b/>')));
+});
+
+test('words never land in a space of their own formatting', async () => {
+  assert.equal(await edit(p(r('One'), r('  ', '<w:u/>'), r('two', '<w:b/>')), 'One, two'), p(r('One,'), r(' ', '<w:u/>'), r('two', '<w:b/>')));
+  assert.equal(await edit(p(r('  ', '<w:u/>'), r('two', '<w:b/>')), 'Nur zwei'), p('<w:r><w:rPr><w:u/></w:rPr></w:r>', r('Nur zwei', '<w:b/>')));
+});
+
+test('a comment or bookmark keeps words, and one a field repeats locks the paragraph', async () => {
+  const comment = (inner) => `<w:commentRangeStart w:id="1"/>${inner}<w:commentRangeEnd w:id="1"/>`, named = (inner) => `<w:bookmarkStart w:id="4" w:name="Fig"/>${inner}<w:bookmarkEnd w:id="4"/>`;
+  assert.equal(await edit(p(r('The '), comment(r('harbour')), r(' is closed')), 'Zu'), p('<w:r></w:r>', comment(r('Zu')), '<w:r></w:r>'));
+  assert.equal(await edit(p(r('The '), comment(r('harbour')), r(' is closed')), 'The port is closed'), p(r('The '), comment(r('port')), r(' is closed')));
+  const repeat = p(field('begin'), '<w:r><w:instrText> REF F</w:instrText></w:r><w:r><w:instrText>ig \\h</w:instrText></w:r>', field('end'), r('x'));
+  const partly = p(r('See '), named(r('Figure')), r(' now')), whole = p(named(r('Figure')));
+  assert.deepEqual(await kinds(partly + whole), ['editable:See Figure now', 'editable:Figure']);
+  assert.deepEqual(await kinds(partly + whole.replaceAll('Fig"', 'Other"') + repeat), ['protected:See Figure now', 'editable:Figure', 'protected:x']);
+});
+
+test('only the present formatting hides a text', async () => {
+  const old = '<w:rPrChange w:id="5" w:author="a"><w:rPr><w:vanish/></w:rPr></w:rPrChange>';
+  assert.deepEqual(await kinds(p(r('Shown '), r('again', old), r(' gone', '<w:vanish></w:vanish>'))), ['editable:Shown again']);
+  assert.equal(await edit(p(r('Shown '), r('again', old)), 'Neu'), p(r('Neu'), `<w:r><w:rPr>${old}</w:rPr></w:r>`));
 });
 
 test('breaks, tabs, hyphens and spaces are characters of the text', async () => {

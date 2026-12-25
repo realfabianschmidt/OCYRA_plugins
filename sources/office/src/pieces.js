@@ -1,17 +1,22 @@
 // A text made of pieces, each at its place in the file and in one formatting.
 
-/** Pieces in one formatting are one group, however often the program cut them. */
+/**
+ * Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
+ * (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
+ */
 export function groupsOf(pieces) {
   const groups = [];
   let at = 0;
   for (const piece of pieces) {
     const open = groups[groups.length - 1];
     // A tab or a break looks the same in any formatting.
-    if (open && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
-    else if (open?.signs) { open.pieces.push(piece); open.style = piece.style; open.signs = false; }
-    else groups.push({ start: at, style: piece.style, signs: piece.sign, pieces: [piece] });
+    if (open?.speaks && open.part === piece.part && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
+    else if (open && !open.speaks && open.part === piece.part && piece.style === open.style) open.pieces.push(piece);
+    else groups.push({ start: at, style: piece.style, part: piece.part, ranged: piece.ranged, speaks: false, pieces: [piece] });
     at += piece.text.length;
-    groups[groups.length - 1].end = at;
+    const group = groups[groups.length - 1];
+    group.speaks ||= /\S/.test(piece.text);
+    group.end = at;
   }
   return groups;
 }
@@ -19,7 +24,8 @@ export function groupsOf(pieces) {
 const word = (character) => character !== undefined && /[\p{L}\p{M}\p{N}\uD800-\uDFFF]/u.test(character);
 /**
  * Which part of a translation stands in which formatting. What is the same at the beginning and at the
- * end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has.
+ * end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has, and
+ * never that of a mere space or tab. With a comment on some of it, the comment then covers the new text.
  */
 export function share({ text: source, groups }, text) {
   if (text === source) return groups.map(({ start, end }) => [start, end]);
@@ -36,10 +42,13 @@ export function share({ text: source, groups }, text) {
   const weight = new Map();
   groups.forEach(({ style }, i) => weight.set(style, (weight.get(style) ?? 0) + Math.max(overlaps[i], 0)));
   // A new word between two formattings touches both and replaces none: the one before it takes it.
-  let taker = overlaps.findIndex((overlap) => overlap >= 0);
-  groups.forEach(({ style }, i) => {
-    const [mine, best] = [weight.get(style), weight.get(groups[taker].style)];
-    if (overlaps[i] > 0 && (mine > best || (mine === best && overlaps[i] > overlaps[taker]))) taker = i;
+  const claim = (i) => [Math.max(Math.sign(overlaps[i]), 0), overlaps[i] > 0 ? weight.get(groups[i].style) : 0,
+    overlaps[i] > 0 && groups[i].ranged ? 1 : 0, overlaps[i]];
+  let taker = groups.findIndex((group) => group.speaks);
+  groups.forEach((group, i) => {
+    if (!group.speaks) return;
+    const mine = claim(i), best = claim(taker), at = mine.findIndex((value, k) => value !== best[k]);
+    if (at >= 0 && mine[at] > best[at]) taker = i;
   });
   let at = 0;
   return groups.map(({ end }, i) => {
@@ -54,7 +63,9 @@ export function share({ text: source, groups }, text) {
 export const changesOf = ({ unit, text, slices }, render) => unit.groups.flatMap((group, i) => {
   const next = text.slice(...slices[i]);
   if (next === unit.text.slice(group.start, group.end)) return [];
-  return group.pieces.map(({ start, end, tag }, k) => ({ start, end, text: k || !next ? '' : render(next, tag) }));
+  // A formatted run of a cell may not stand without a text, so it goes as a whole.
+  return group.pieces.map(({ start, end, tag, run }, k) => (k || !next ? { start: run?.start ?? start, end: run?.end ?? end, text: '' }
+    : { start, end, text: render(next, tag) }));
 });
 
 /** `source` between `from` and `to` with those places written anew. */

@@ -21,19 +21,28 @@ const INLINE = set('hyperlink smartTag customXml dir bdo sdt sdtContent');
 /** Text may not leave or enter one of these. */
 const HOLDS = set('hyperlink dir bdo sdt');
 const TRACKED = set('ins moveTo'), GONE = set('del moveFrom');
+/** Where something begins or ends that lies around words. */
+const RANGES = { 'w:bookmarkStart': 1, 'w:bookmarkEnd': -1, 'w:commentRangeStart': 1, 'w:commentRangeEnd': -1, 'w:permStart': 1, 'w:permEnd': -1 };
 /** Marks without a width: they stay where they stand. */
-const NEUTRAL = set('bookmarkStart bookmarkEnd proofErr commentRangeStart commentRangeEnd permStart permEnd moveFromRangeStart '
+const NEUTRAL = set('proofErr moveFromRangeStart '
   + 'moveFromRangeEnd moveToRangeStart moveToRangeEnd customXmlInsRangeStart customXmlInsRangeEnd customXmlDelRangeStart '
   + 'customXmlDelRangeEnd customXmlMoveFromRangeStart customXmlMoveFromRangeEnd customXmlMoveToRangeStart customXmlMoveToRangeEnd '
-  + 'lastRenderedPageBreak commentReference delText delInstrText instrText');
+  + 'lastRenderedPageBreak commentReference delText delInstrText');
 const CHARACTERS = { 'w:tab': '\t', 'w:br': '\n', 'w:cr': '\n', 'w:noBreakHyphen': '\u2011', 'w:softHyphen': '\u00AD' };
 
-/** Formatting as written, without what only steers the spelling check or the choice of a font. */
-const styleOf = (source, element) => source.slice(element.inner, element.close)
-  .replace(/<(?:[^\s/>:]+:)?(?:lang|noProof)(?:\s[^>]*)?\/>/g, '').replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, '');
-const HIDDEN = /<(?:[^\s/>:]+:)?vanish(?:\s*\/>|\s(?![^>]*="(?:0|false|off)"))/;
+/** What only steers the spelling check, or how the text looked before a tracked change. */
+const SILENT = set('lang noProof rPrChange');
+const off = (value) => value === '0' || value === 'false' || value === 'off';
 
-function paragraph(id, pieces, locked) {
+function paragraph(id, all, locked) {
+  // Where nothing lies between a beginning and an end, as Word marks the last edit, nothing is parted.
+  const pieces = [];
+  for (const piece of all) if (piece.range === -1 && pieces.at(-1)?.range === 1) pieces.pop(); else pieces.push(piece);
+  // What a mark parts, and whether a bookmark or a comment lies around it.
+  let part = 0, depth = 0;
+  for (const piece of pieces) {
+    if (piece.text === undefined) { part++; depth = Math.max(depth + (piece.range ?? 0), 0); } else Object.assign(piece, { part, ranged: depth > 0 });
+  }
   const words = pieces.filter((piece) => piece.text !== undefined && piece.text !== '');
   const text = words.map((piece) => piece.text).join('');
   if (!/[^\s\u00AD]/.test(text)) return undefined;
@@ -41,13 +50,19 @@ function paragraph(id, pieces, locked) {
   const first = pieces.findIndex(speaks), last = pieces.findLastIndex(speaks);
   if (pieces.some((piece, i) => piece.object && i > first && i < last)
     || words.some((piece) => piece.hold !== words[0].hold)) locked = true;
-  return { id, text, locked, groups: groupsOf(words) };
+  // A bookmark around some of the words only: another place of the document may repeat just those.
+  const names = [], ends = new Map(pieces.flatMap((piece, i) => (piece.closes === undefined ? [] : [[piece.closes, i]])));
+  pieces.forEach((piece, i) => {
+    const until = ends.get(piece.closing) ?? pieces.length;
+    if (piece.name !== undefined && first < until && last > i && (first < i || last > until)) names.push(piece.name);
+  });
+  return { id, text, locked, names, groups: groupsOf(words) };
 }
 
 function read(bytes) {
   const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
   const source = xmlPart(archive, name), units = [];
-  let count = 0, open = null, run = null, fields = 0;
+  let count = 0, open = null, run = null, fields = 0, instructions = '';
   const object = (element) => { const piece = { object: true }; element.object = piece; open.pieces.push(piece); return 'object'; };
 
   /** What an element is, seen from its parent. */
@@ -68,20 +83,33 @@ function read(bytes) {
         if (kind.endsWith(':dataBinding')) { if (open) open.locked = true; else element.control.bound = true; }
         return 'control';
       case 'paragraph':
-        if (kind === 'w:r') { run = { style: '', hidden: false }; return 'run'; }
+        if (kind === 'w:r') { run = { style: '', hidden: false, silent: [] }; return 'run'; }
         if (kind === 'w:pPr') return 'format';
         if (kind === 'w:sdtPr') return 'control';
+        if (kind === 'w:fldSimple') instructions += ` ${attribute(element, 'w:instr') ?? ''} `;
         if (kind === 'w:fldSimple' || TRACKED.has(kind)) { open.locked = true; return 'paragraph'; }
         if (GONE.has(kind)) { open.locked = true; return 'skip'; }
         if (INLINE.has(kind)) return 'paragraph';
+        if (Object.hasOwn(RANGES, kind)) {
+          const key = attribute(element, 'w:id');
+          open.pieces.push({ range: RANGES[kind], ...(kind === 'w:bookmarkStart' && { name: attribute(element, 'w:name') ?? '', closing: key }),
+            ...(kind === 'w:bookmarkEnd' && { closes: key }) });
+          return 'skip';
+        }
         return NEUTRAL.has(kind) ? 'skip' : object(element);
       case 'format':
         // A paragraph whose end is deleted belongs to the next one.
         if (GONE.has(kind)) open.locked = true;
         return 'format';
+      case 'style':
+        // Only what holds now: a tracked change repeats the old formatting inside it.
+        if (kind === 'w:vanish' && !off(attribute(element, 'w:val'))) run.hidden = true;
+        if (SILENT.has(kind)) run.silent.push(element);
+        return 'skip';
       case 'run': {
         if (kind === 'w:rPr') return 'style';
         if (kind === 'w:t') return 'text';
+        if (kind === 'w:instrText') return 'instruction';
         if (kind === 'w:fldChar') {
           const step = attribute(element, 'w:fldCharType');
           if (step === 'begin') fields++;
@@ -111,14 +139,16 @@ function read(bytes) {
       element.bound = parent?.bound;
       element.role = place(element, parent);
       element.text = '';
-      return element.role === 'text';
+      return element.role === 'text' || element.role === 'instruction';
     },
     text(value, element) { element.text += value; },
     leave(element) {
       const { role } = element;
       if (role === 'style') {
-        run.style = styleOf(source, element);
-        run.hidden = HIDDEN.test(run.style);
+        const silent = run.silent.map(({ start, end }) => ({ start, end, text: '' }));
+        run.style = splice(source, silent, element.inner, element.close).replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, '');
+      } else if (role === 'instruction') {
+        instructions += element.text;
       } else if (role === 'text') {
         const kept = attribute(element, 'xml:space') === 'preserve' ? element.text : element.text.replace(/^[ \t\n]+|[ \t\n]+$/g, '');
         add(element, kept.replace(/[\t\n\r]/g, ' '), false);
@@ -130,6 +160,8 @@ function read(bytes) {
       }
     },
   });
+  const named = new Set(instructions.split(/[\s"]+/));
+  for (const unit of units) unit.locked ||= unit.names.some((name) => named.has(name));
   return { archive, name, source, units };
 }
 

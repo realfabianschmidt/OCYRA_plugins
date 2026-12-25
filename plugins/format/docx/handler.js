@@ -982,32 +982,37 @@ function openPackage(bytes, mainType) {
 	};
 }
 // src/pieces.js
-/** Pieces in one formatting are one group, however often the program cut them. */
+/**
+* Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
+* (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
+*/
 function groupsOf(pieces) {
 	const groups = [];
 	let at = 0;
 	for (const piece of pieces) {
 		const open = groups[groups.length - 1];
-		if (open && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
-		else if (open?.signs) {
-			open.pieces.push(piece);
-			open.style = piece.style;
-			open.signs = false;
-		} else groups.push({
+		if (open?.speaks && open.part === piece.part && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
+		else if (open && !open.speaks && open.part === piece.part && piece.style === open.style) open.pieces.push(piece);
+		else groups.push({
 			start: at,
 			style: piece.style,
-			signs: piece.sign,
+			part: piece.part,
+			ranged: piece.ranged,
+			speaks: false,
 			pieces: [piece]
 		});
 		at += piece.text.length;
-		groups[groups.length - 1].end = at;
+		const group = groups[groups.length - 1];
+		group.speaks ||= /\S/.test(piece.text);
+		group.end = at;
 	}
 	return groups;
 }
 var word = (character) => character !== void 0 && /[\p{L}\p{M}\p{N}\uD800-\uDFFF]/u.test(character);
 /**
 * Which part of a translation stands in which formatting. What is the same at the beginning and at the
-* end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has.
+* end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has, and
+* never that of a mere space or tab. With a comment on some of it, the comment then covers the new text.
 */
 function share({ text: source, groups }, text) {
 	if (text === source) return groups.map(({ start, end }) => [start, end]);
@@ -1023,10 +1028,17 @@ function share({ text: source, groups }, text) {
 	const overlaps = groups.map(({ start, end }) => Math.min(end, to) - Math.max(start, from));
 	const weight = /* @__PURE__ */ new Map();
 	groups.forEach(({ style }, i) => weight.set(style, (weight.get(style) ?? 0) + Math.max(overlaps[i], 0)));
-	let taker = overlaps.findIndex((overlap) => overlap >= 0);
-	groups.forEach(({ style }, i) => {
-		const [mine, best] = [weight.get(style), weight.get(groups[taker].style)];
-		if (overlaps[i] > 0 && (mine > best || mine === best && overlaps[i] > overlaps[taker])) taker = i;
+	const claim = (i) => [
+		Math.max(Math.sign(overlaps[i]), 0),
+		overlaps[i] > 0 ? weight.get(groups[i].style) : 0,
+		overlaps[i] > 0 && groups[i].ranged ? 1 : 0,
+		overlaps[i]
+	];
+	let taker = groups.findIndex((group) => group.speaks);
+	groups.forEach((group, i) => {
+		if (!group.speaks) return;
+		const mine = claim(i), best = claim(taker), at = mine.findIndex((value, k) => value !== best[k]);
+		if (at >= 0 && mine[at] > best[at]) taker = i;
 	});
 	let at = 0;
 	return groups.map(({ end }, i) => {
@@ -1039,11 +1051,15 @@ function share({ text: source, groups }, text) {
 var changesOf = ({ unit, text, slices }, render) => unit.groups.flatMap((group, i) => {
 	const next = text.slice(...slices[i]);
 	if (next === unit.text.slice(group.start, group.end)) return [];
-	return group.pieces.map(({ start, end, tag }, k) => ({
+	return group.pieces.map(({ start, end, tag, run }, k) => k || !next ? {
+		start: run?.start ?? start,
+		end: run?.end ?? end,
+		text: ""
+	} : {
 		start,
 		end,
-		text: k || !next ? "" : render(next, tag)
-	}));
+		text: render(next, tag)
+	});
 });
 /** `source` between `from` and `to` with those places written anew. */
 function splice(source, changes, from = 0, to = source.length) {
@@ -1252,8 +1268,17 @@ var INLINE = set("hyperlink smartTag customXml dir bdo sdt sdtContent");
 var HOLDS = set("hyperlink dir bdo sdt");
 var TRACKED = set("ins moveTo");
 var GONE = set("del moveFrom");
+/** Where something begins or ends that lies around words. */
+var RANGES = {
+	"w:bookmarkStart": 1,
+	"w:bookmarkEnd": -1,
+	"w:commentRangeStart": 1,
+	"w:commentRangeEnd": -1,
+	"w:permStart": 1,
+	"w:permEnd": -1
+};
 /** Marks without a width: they stay where they stand. */
-var NEUTRAL = set("bookmarkStart bookmarkEnd proofErr commentRangeStart commentRangeEnd permStart permEnd moveFromRangeStart moveFromRangeEnd moveToRangeStart moveToRangeEnd customXmlInsRangeStart customXmlInsRangeEnd customXmlDelRangeStart customXmlDelRangeEnd customXmlMoveFromRangeStart customXmlMoveFromRangeEnd customXmlMoveToRangeStart customXmlMoveToRangeEnd lastRenderedPageBreak commentReference delText delInstrText instrText");
+var NEUTRAL = set("proofErr moveFromRangeStart moveFromRangeEnd moveToRangeStart moveToRangeEnd customXmlInsRangeStart customXmlInsRangeEnd customXmlDelRangeStart customXmlDelRangeEnd customXmlMoveFromRangeStart customXmlMoveFromRangeEnd customXmlMoveToRangeStart customXmlMoveToRangeEnd lastRenderedPageBreak commentReference delText delInstrText");
 var CHARACTERS = {
 	"w:tab": "	",
 	"w:br": "\n",
@@ -1261,27 +1286,44 @@ var CHARACTERS = {
 	"w:noBreakHyphen": "‑",
 	"w:softHyphen": "­"
 };
-/** Formatting as written, without what only steers the spelling check or the choice of a font. */
-var styleOf = (source, element) => source.slice(element.inner, element.close).replace(/<(?:[^\s/>:]+:)?(?:lang|noProof)(?:\s[^>]*)?\/>/g, "").replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, "");
-var HIDDEN = /<(?:[^\s/>:]+:)?vanish(?:\s*\/>|\s(?![^>]*="(?:0|false|off)"))/;
-function paragraph(id, pieces, locked) {
+/** What only steers the spelling check, or how the text looked before a tracked change. */
+var SILENT = set("lang noProof rPrChange");
+var off = (value) => value === "0" || value === "false" || value === "off";
+function paragraph(id, all, locked) {
+	const pieces = [];
+	for (const piece of all) if (piece.range === -1 && pieces.at(-1)?.range === 1) pieces.pop();
+	else pieces.push(piece);
+	let part = 0, depth = 0;
+	for (const piece of pieces) if (piece.text === void 0) {
+		part++;
+		depth = Math.max(depth + (piece.range ?? 0), 0);
+	} else Object.assign(piece, {
+		part,
+		ranged: depth > 0
+	});
 	const words = pieces.filter((piece) => piece.text !== void 0 && piece.text !== "");
 	const text = words.map((piece) => piece.text).join("");
 	if (!/[^\s\u00AD]/.test(text)) return void 0;
 	const speaks = (piece) => piece.text !== void 0 && /\S/.test(piece.text);
 	const first = pieces.findIndex(speaks), last = pieces.findLastIndex(speaks);
 	if (pieces.some((piece, i) => piece.object && i > first && i < last) || words.some((piece) => piece.hold !== words[0].hold)) locked = true;
+	const names = [], ends = new Map(pieces.flatMap((piece, i) => piece.closes === void 0 ? [] : [[piece.closes, i]]));
+	pieces.forEach((piece, i) => {
+		const until = ends.get(piece.closing) ?? pieces.length;
+		if (piece.name !== void 0 && first < until && last > i && (first < i || last > until)) names.push(piece.name);
+	});
 	return {
 		id,
 		text,
 		locked,
+		names,
 		groups: groupsOf(words)
 	};
 }
 function read(bytes) {
 	const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
 	const source = xmlPart(archive, name), units = [];
-	let count = 0, open = null, run = null, fields = 0;
+	let count = 0, open = null, run = null, fields = 0, instructions = "";
 	const object = (element) => {
 		const piece = { object: true };
 		element.object = piece;
@@ -1315,12 +1357,14 @@ function read(bytes) {
 				if (kind === "w:r") {
 					run = {
 						style: "",
-						hidden: false
+						hidden: false,
+						silent: []
 					};
 					return "run";
 				}
 				if (kind === "w:pPr") return "format";
 				if (kind === "w:sdtPr") return "control";
+				if (kind === "w:fldSimple") instructions += ` ${attribute(element, "w:instr") ?? ""} `;
 				if (kind === "w:fldSimple" || TRACKED.has(kind)) {
 					open.locked = true;
 					return "paragraph";
@@ -1330,13 +1374,30 @@ function read(bytes) {
 					return "skip";
 				}
 				if (INLINE.has(kind)) return "paragraph";
+				if (Object.hasOwn(RANGES, kind)) {
+					const key = attribute(element, "w:id");
+					open.pieces.push({
+						range: RANGES[kind],
+						...kind === "w:bookmarkStart" && {
+							name: attribute(element, "w:name") ?? "",
+							closing: key
+						},
+						...kind === "w:bookmarkEnd" && { closes: key }
+					});
+					return "skip";
+				}
 				return NEUTRAL.has(kind) ? "skip" : object(element);
 			case "format":
 				if (GONE.has(kind)) open.locked = true;
 				return "format";
+			case "style":
+				if (kind === "w:vanish" && !off(attribute(element, "w:val"))) run.hidden = true;
+				if (SILENT.has(kind)) run.silent.push(element);
+				return "skip";
 			case "run": {
 				if (kind === "w:rPr") return "style";
 				if (kind === "w:t") return "text";
+				if (kind === "w:instrText") return "instruction";
 				if (kind === "w:fldChar") {
 					const step = attribute(element, "w:fldCharType");
 					if (step === "begin") fields++;
@@ -1375,7 +1436,7 @@ function read(bytes) {
 			element.bound = parent?.bound;
 			element.role = place(element, parent);
 			element.text = "";
-			return element.role === "text";
+			return element.role === "text" || element.role === "instruction";
 		},
 		text(value, element) {
 			element.text += value;
@@ -1383,9 +1444,14 @@ function read(bytes) {
 		leave(element) {
 			const { role } = element;
 			if (role === "style") {
-				run.style = styleOf(source, element);
-				run.hidden = HIDDEN.test(run.style);
-			} else if (role === "text") {
+				const silent = run.silent.map(({ start, end }) => ({
+					start,
+					end,
+					text: ""
+				}));
+				run.style = splice(source, silent, element.inner, element.close).replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, "");
+			} else if (role === "instruction") instructions += element.text;
+			else if (role === "text") {
 				const kept = attribute(element, "xml:space") === "preserve" ? element.text : element.text.replace(/^[ \t\n]+|[ \t\n]+$/g, "");
 				add(element, kept.replace(/[\t\n\r]/g, " "), false);
 			} else if (role === "sign") add(element, CHARACTERS[element.name], true);
@@ -1396,6 +1462,8 @@ function read(bytes) {
 			}
 		}
 	});
+	const named = new Set(instructions.split(/[\s"]+/));
+	for (const unit of units) unit.locked ||= unit.names.some((name) => named.has(name));
 	return {
 		archive,
 		name,

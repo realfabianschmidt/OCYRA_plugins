@@ -71,7 +71,7 @@ test('unchanged texts give the very same file', async () => {
 test('a text is never a formula, and odd characters survive', async () => {
   const bytes = book([['', data(cell('A1', 'One') + cell('B1', 'a_x0041_b _x005F_x0041_'))]]);
   assert.deepEqual(await texts(bytes), { 's1.A1': 'One', 's1.B1': 'aAb _x0041_' });
-  const wild = { 's1.A1': '=SUM(A1:A9)\n<b>&\r\u0007 _x0041_ 𝄞', 's1.B1': ' +1 ' }, output = await written(bytes, wild);
+  const wild = { 's1.A1': '=SUM(A1:A9)\n<b>&\r\u0007 _x0041_ 𝄞', 's1.B1': ' _x0041\r_xD800_x0041_ ' }, output = await written(bytes, wild);
   assert.deepEqual(await texts(output), wild);
   assert.ok(!part(output, 'xl/worksheets/sheet0.xml').includes('<f>'));
   assert.equal(part(output, 'xl/workbook.xml'), part(bytes, 'xl/workbook.xml'));
@@ -85,7 +85,11 @@ test('formatted words of a shared text keep their formatting', async () => {
   const [unit] = (await track(bytes)).units;
   assert.deepEqual([unit.source, unit.anchor.runs.length], ['Read the manual first', 3]);
   const output = await written(bytes, { 's1.A1': 'Read the guide first' });
-  assert.ok(part(output, 'xl/worksheets/sheet0.xml').includes(`<is>${run('Read the ')}${run('guide', true)}${run(' first')}`));
+  assert.ok(part(output, 'xl/worksheets/sheet0.xml').includes(`<is>${run('Read the ')}${run('guide', true)}${run(' first')}</is>`));
+  // A run without a text is no run, and how the old text is read aloud goes with it.
+  assert.ok(part(await written(bytes, { 's1.A1': 'Zuerst lesen' }), 'xl/worksheets/sheet0.xml').includes(`<is>${run('Zuerst lesen')}</is>`));
+  const guided = book([['', data('<c r="A1" t="inlineStr"><is><t>東京都</t><rPh sb="0" eb="3"><t>トウキョウト</t></rPh><phoneticPr fontId="1"/></is></c>')]]);
+  assert.ok(part(await written(guided, { 's1.A1': 'Tokio' }), 'xl/worksheets/sheet0.xml').includes('<is><t xml:space="preserve">Tokio</t></is>'));
   assert.equal(part(output, 'xl/sharedStrings.xml'), part(bytes, 'xl/sharedStrings.xml'));
 });
 
@@ -117,6 +121,7 @@ test('numbers are passed over without losing a text between them', async () => {
   const shared = Array.from({ length: 400 }, (_, i) => `<si><t>text ${i}</t></si>`).join(''), body = `<sheetData>${rows.join('')}</sheetData>`;
   const expected = Object.fromEntries(rows.flatMap((_, i) => (i === 20 ? [['s1.A21', ' t="s" <c t="str"'], ['s1.C21', 'after']] : i % 7 === 3 ? [[`s1.G${i + 1}`, `text ${i}`]] : [])));
   assert.deepEqual(await texts(book([['', body]], { shared })), expected);
+  for (const [from, to] of [['A21" t=', 'A21"\nt='], ['</row>', '</row >'], ['<c r="A21', '<c\tr="A21']]) assert.deepEqual(await texts(book([['', body.replaceAll(from, to)]], { shared })), expected, to);
   // The same sheet with a comment is read cell by cell.
   assert.deepEqual(await texts(book([['', `<!-- x -->${body}`]], { shared: `<!-- x -->${shared}` })), expected);
 });

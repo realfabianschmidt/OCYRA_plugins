@@ -37,29 +37,34 @@ const plain = (text) => text.replace(/_x([0-9A-Fa-f]{4})_/g, (whole, hex) => {
   const point = parseInt(hex, 16);
   return point >= 0xD800 && point <= 0xDFFF ? whole : String.fromCharCode(point);
 });
-const coded = (text) => text.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_')
+const coded = (text) => text
+  // The sign after it may become an underscore below.
+  // eslint-disable-next-line no-control-regex
+  .replace(/_(?=x[0-9A-Fa-f]{4}[_\0-\x08\x0B-\x1F\uFFFE\uFFFF])/g, '_x005F_')
   // eslint-disable-next-line no-control-regex
   .replace(/[\0-\x08\x0B-\x1F\uFFFE\uFFFF]/g, (sign) => `_x${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`);
 const render = (text, tag) => `<${tag} xml:space="preserve">${escapeText(coded(text))}</${tag}>`;
 
 /** Collects the texts of an `si` or `is`: its own `t`, or one per formatted run. Reading aids do not count. */
 function collector(source) {
-  let pieces = null, style = '', aids = 0;
+  let pieces = null, style = '', aids = 0, run = null, guides = [];
   return {
-    begin() { pieces = []; style = ''; aids = 0; },
+    begin() { pieces = []; style = ''; aids = 0; run = null; guides = []; },
     enter(element) {
       element.text = '';
       if (element.name === 'x:rPh') aids++;
-      if (element.name === 'x:r') style = '';
+      if (element.name === 'x:r') { style = ''; run = element; }
       return element.name === 'x:t' && !aids;
     },
     leave(element) {
+      if (element.name === 'x:rPh' || element.name === 'x:phoneticPr') guides.push(element);
       if (element.name === 'x:rPh') aids--;
+      else if (element.name === 'x:r') run = null;
       else if (element.name === 'x:rPr') style = source.slice(element.inner, element.close);
       else if (element.name === 'x:t' && !aids && element.text)
-        pieces.push({ text: plain(element.text), sign: false, style, start: element.start, end: element.end, tag: element.tag });
+        pieces.push({ text: plain(element.text), sign: false, style, start: element.start, end: element.end, tag: element.tag, run });
     },
-    end: () => pieces,
+    end: () => ({ pieces, guides }),
   };
 }
 
@@ -81,9 +86,10 @@ function fixed(archive, sheet) {
  * Where the next cell with a text begins. Most cells of a large sheet hold numbers, and reading each one
  * takes too long, so they are passed over. A sheet written in an unusual way is read cell by cell.
  */
+const ODD = ['<!', ':sheetData', "='", '<c>', 't =', '</row ', '</row\n', '</row\r', '</row\t', ...['\n', '\r', '\t'].flatMap((space) => [`${space}t=`, `<c${space}`])];
 function finder(source) {
   // Native searches only: a pattern tried at each of ten million characters is what takes the time.
-  if (['<!', ':sheetData', "='", '<c>', 't ='].some((odd) => source.includes(odd)) || !source.includes('</sheetData>')) return undefined;
+  if (ODD.some((odd) => source.includes(odd)) || !source.includes('</sheetData>')) return undefined;
   const marks = [' t="s"', ' t="str"', ' t="inlineStr"'].map((mark) => ({ mark, at: -1, hit: -1 }));
   const after = (at) => Math.min(...marks.map((one) => {
     while (one.at < at) {
@@ -152,7 +158,7 @@ function readSheet(archive, name, id, visible, slow = false) {
         const entry = { id: `s${id}.${ref}`, part: name, source, start: element.start, inner: element.inner, close: element.close, end: element.end,
           empty: element.empty, tag: element.tag, raw: element.raw, fixed: inside(areas, at) };
         if (type === 's' && cell.value) cells.push({ ...entry, index: number(cell.value) });
-        else if (type === 'inlineStr' && cell.is) cells.push({ ...entry, pieces: texts.end(), body: { source, from: cell.is.inner, to: cell.is.close } });
+        else if (type === 'inlineStr' && cell.is) cells.push({ ...entry, ...texts.end(), body: { source, from: cell.is.inner, to: cell.is.close } });
         else if (type === 'str' && cell.value) cells.push({ ...entry, pieces: [{ text: plain(cell.value), sign: false, style: '', start: 0, end: 0, tag: `${prefixOf(element.tag)}t` }] });
         if (cells.length > MAX_UNITS) refuse('resource_limit');
       }
@@ -182,7 +188,7 @@ function sharedTexts(archive, name, wanted) {
     leave(element) {
       if (!item) return;
       if (element !== item) { texts.leave(element); return; }
-      found.set(index, { pieces: texts.end(), body: { source, from: element.inner, to: element.close } });
+      found.set(index, { ...texts.end(), body: { source, from: element.inner, to: element.close } });
       item = null;
     },
   });
@@ -221,9 +227,9 @@ function read(bytes) {
   const shared = wanted.size ? sharedTexts(archive, table?.name ?? refuse(), wanted) : new Map();
   const units = [];
   for (const cell of cells) {
-    const { pieces, body } = cell.index === undefined ? cell : shared.get(cell.index) ?? refuse();
+    const { pieces, guides, body } = cell.index === undefined ? cell : shared.get(cell.index) ?? refuse();
     const text = pieces.map((piece) => piece.text).join('');
-    if (/\S/.test(text)) units.push({ id: cell.id, text, locked: signed || cell.fixed, groups: groupsOf(pieces), cell, body });
+    if (/\S/.test(text)) units.push({ id: cell.id, text, locked: signed || cell.fixed, groups: groupsOf(pieces), guides, cell, body });
   }
   return { archive, name, book, calculation, anchor, formulas, units };
 }
@@ -241,10 +247,12 @@ function recalculated({ book, calculation, anchor }) {
 function write(document, edits) {
   const sheets = new Map();
   for (const edit of edits) {
-    const { unit, text, item } = edit, { cell, body } = unit, prefix = prefixOf(cell.tag);
+    const { unit, text, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
     if (text.length > MAX_CELL) refuse('resource_limit', { item });
     if (!legalText(text.replace(/[\0-\x1F\uFFFE\uFFFF]/g, ''))) refuse('invalid_input', { item });
     const changes = changesOf(edit, (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`));
+    // How the old text is read aloud says nothing about the new one.
+    for (const { start, end } of guides ?? []) changes.push({ start, end, text: '' });
     const inner = body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join('');
     // The shared table may use names the sheet does not know; then its formatting cannot move there.
     for (const [, name] of inner.matchAll(/<\/?([^\s/>]+)/g)) if (prefixOf(name) !== prefix) refuse('unsupported_input', { item });

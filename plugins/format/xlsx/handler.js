@@ -999,32 +999,37 @@ function openPackage(bytes, mainType) {
 	};
 }
 // src/pieces.js
-/** Pieces in one formatting are one group, however often the program cut them. */
+/**
+* Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
+* (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
+*/
 function groupsOf(pieces) {
 	const groups = [];
 	let at = 0;
 	for (const piece of pieces) {
 		const open = groups[groups.length - 1];
-		if (open && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
-		else if (open?.signs) {
-			open.pieces.push(piece);
-			open.style = piece.style;
-			open.signs = false;
-		} else groups.push({
+		if (open?.speaks && open.part === piece.part && (piece.style === open.style || piece.sign)) open.pieces.push(piece);
+		else if (open && !open.speaks && open.part === piece.part && piece.style === open.style) open.pieces.push(piece);
+		else groups.push({
 			start: at,
 			style: piece.style,
-			signs: piece.sign,
+			part: piece.part,
+			ranged: piece.ranged,
+			speaks: false,
 			pieces: [piece]
 		});
 		at += piece.text.length;
-		groups[groups.length - 1].end = at;
+		const group = groups[groups.length - 1];
+		group.speaks ||= /\S/.test(piece.text);
+		group.end = at;
 	}
 	return groups;
 }
 var word = (character) => character !== void 0 && /[\p{L}\p{M}\p{N}\uD800-\uDFFF]/u.test(character);
 /**
 * Which part of a translation stands in which formatting. What is the same at the beginning and at the
-* end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has.
+* end keeps its own, in whole words. The rest takes the formatting most of the text it replaces has, and
+* never that of a mere space or tab. With a comment on some of it, the comment then covers the new text.
 */
 function share({ text: source, groups }, text) {
 	if (text === source) return groups.map(({ start, end }) => [start, end]);
@@ -1040,10 +1045,17 @@ function share({ text: source, groups }, text) {
 	const overlaps = groups.map(({ start, end }) => Math.min(end, to) - Math.max(start, from));
 	const weight = /* @__PURE__ */ new Map();
 	groups.forEach(({ style }, i) => weight.set(style, (weight.get(style) ?? 0) + Math.max(overlaps[i], 0)));
-	let taker = overlaps.findIndex((overlap) => overlap >= 0);
-	groups.forEach(({ style }, i) => {
-		const [mine, best] = [weight.get(style), weight.get(groups[taker].style)];
-		if (overlaps[i] > 0 && (mine > best || mine === best && overlaps[i] > overlaps[taker])) taker = i;
+	const claim = (i) => [
+		Math.max(Math.sign(overlaps[i]), 0),
+		overlaps[i] > 0 ? weight.get(groups[i].style) : 0,
+		overlaps[i] > 0 && groups[i].ranged ? 1 : 0,
+		overlaps[i]
+	];
+	let taker = groups.findIndex((group) => group.speaks);
+	groups.forEach((group, i) => {
+		if (!group.speaks) return;
+		const mine = claim(i), best = claim(taker), at = mine.findIndex((value, k) => value !== best[k]);
+		if (at >= 0 && mine[at] > best[at]) taker = i;
 	});
 	let at = 0;
 	return groups.map(({ end }, i) => {
@@ -1056,11 +1068,15 @@ function share({ text: source, groups }, text) {
 var changesOf = ({ unit, text, slices }, render) => unit.groups.flatMap((group, i) => {
 	const next = text.slice(...slices[i]);
 	if (next === unit.text.slice(group.start, group.end)) return [];
-	return group.pieces.map(({ start, end, tag }, k) => ({
+	return group.pieces.map(({ start, end, tag, run }, k) => k || !next ? {
+		start: run?.start ?? start,
+		end: run?.end ?? end,
+		text: ""
+	} : {
 		start,
 		end,
-		text: k || !next ? "" : render(next, tag)
-	}));
+		text: render(next, tag)
+	});
 });
 /** `source` between `from` and `to` with those places written anew. */
 function splice(source, changes, from = 0, to = source.length) {
@@ -1296,25 +1312,32 @@ var plain = (text) => text.replace(/_x([0-9A-Fa-f]{4})_/g, (whole, hex) => {
 	const point = parseInt(hex, 16);
 	return point >= 55296 && point <= 57343 ? whole : String.fromCharCode(point);
 });
-var coded = (text) => text.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, "_x005F_").replace(/[\0-\x08\x0B-\x1F\uFFFE\uFFFF]/g, (sign) => `_x${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}_`);
+var coded = (text) => text.replace(/_(?=x[0-9A-Fa-f]{4}[_\0-\x08\x0B-\x1F\uFFFE\uFFFF])/g, "_x005F_").replace(/[\0-\x08\x0B-\x1F\uFFFE\uFFFF]/g, (sign) => `_x${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}_`);
 var render = (text, tag) => `<${tag} xml:space="preserve">${escapeText(coded(text))}</${tag}>`;
 /** Collects the texts of an `si` or `is`: its own `t`, or one per formatted run. Reading aids do not count. */
 function collector(source) {
-	let pieces = null, style = "", aids = 0;
+	let pieces = null, style = "", aids = 0, run = null, guides = [];
 	return {
 		begin() {
 			pieces = [];
 			style = "";
 			aids = 0;
+			run = null;
+			guides = [];
 		},
 		enter(element) {
 			element.text = "";
 			if (element.name === "x:rPh") aids++;
-			if (element.name === "x:r") style = "";
+			if (element.name === "x:r") {
+				style = "";
+				run = element;
+			}
 			return element.name === "x:t" && !aids;
 		},
 		leave(element) {
+			if (element.name === "x:rPh" || element.name === "x:phoneticPr") guides.push(element);
 			if (element.name === "x:rPh") aids--;
+			else if (element.name === "x:r") run = null;
 			else if (element.name === "x:rPr") style = source.slice(element.inner, element.close);
 			else if (element.name === "x:t" && !aids && element.text) pieces.push({
 				text: plain(element.text),
@@ -1322,10 +1345,14 @@ function collector(source) {
 				style,
 				start: element.start,
 				end: element.end,
-				tag: element.tag
+				tag: element.tag,
+				run
 			});
 		},
-		end: () => pieces
+		end: () => ({
+			pieces,
+			guides
+		})
 	};
 }
 /** What the workbook generates or looks up by name: changing the text there would break it. */
@@ -1349,14 +1376,24 @@ function fixed(archive, sheet) {
 * Where the next cell with a text begins. Most cells of a large sheet hold numbers, and reading each one
 * takes too long, so they are passed over. A sheet written in an unusual way is read cell by cell.
 */
+var ODD = [
+	"<!",
+	":sheetData",
+	"='",
+	"<c>",
+	"t =",
+	"</row ",
+	"</row\n",
+	"</row\r",
+	"</row	",
+	...[
+		"\n",
+		"\r",
+		"	"
+	].flatMap((space) => [`${space}t=`, `<c${space}`])
+];
 function finder(source) {
-	if ([
-		"<!",
-		":sheetData",
-		"='",
-		"<c>",
-		"t ="
-	].some((odd) => source.includes(odd)) || !source.includes("</sheetData>")) return void 0;
+	if (ODD.some((odd) => source.includes(odd)) || !source.includes("</sheetData>")) return void 0;
 	const marks = [
 		" t=\"s\"",
 		" t=\"str\"",
@@ -1473,7 +1510,7 @@ function readSheet(archive, name, id, visible, slow = false) {
 				});
 				else if (type === "inlineStr" && cell.is) cells.push({
 					...entry,
-					pieces: texts.end(),
+					...texts.end(),
 					body: {
 						source,
 						from: cell.is.inner,
@@ -1530,7 +1567,7 @@ function sharedTexts(archive, name, wanted) {
 				return;
 			}
 			found.set(index, {
-				pieces: texts.end(),
+				...texts.end(),
 				body: {
 					source,
 					from: element.inner,
@@ -1577,13 +1614,14 @@ function read(bytes) {
 	const shared = wanted.size ? sharedTexts(archive, table?.name ?? refuse(), wanted) : /* @__PURE__ */ new Map();
 	const units = [];
 	for (const cell of cells) {
-		const { pieces, body } = cell.index === void 0 ? cell : shared.get(cell.index) ?? refuse();
+		const { pieces, guides, body } = cell.index === void 0 ? cell : shared.get(cell.index) ?? refuse();
 		const text = pieces.map((piece) => piece.text).join("");
 		if (/\S/.test(text)) units.push({
 			id: cell.id,
 			text,
 			locked: signed || cell.fixed,
 			groups: groupsOf(pieces),
+			guides,
 			cell,
 			body
 		});
@@ -1618,10 +1656,15 @@ function recalculated({ book, calculation, anchor }) {
 function write(document, edits) {
 	const sheets = /* @__PURE__ */ new Map();
 	for (const edit of edits) {
-		const { unit, text, item } = edit, { cell, body } = unit, prefix = prefixOf(cell.tag);
+		const { unit, text, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
 		if (text.length > MAX_CELL) refuse("resource_limit", { item });
 		if (!legalText(text.replace(/[\0-\x1F\uFFFE\uFFFF]/g, ""))) refuse("invalid_input", { item });
 		const changes = changesOf(edit, (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`));
+		for (const { start, end } of guides ?? []) changes.push({
+			start,
+			end,
+			text: ""
+		});
 		const inner = body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join("");
 		for (const [, name] of inner.matchAll(/<\/?([^\s/>]+)/g)) if (prefixOf(name) !== prefix) refuse("unsupported_input", { item });
 		const head = `<${cell.tag}${cell.raw.replace(/(\st\s*=\s*)(?:"[^"]*"|'[^']*')/, "$1\"inlineStr\"")}>`;
