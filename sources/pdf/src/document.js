@@ -2,7 +2,7 @@
 import './shims.js';
 import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream } from 'pdf-lib';
 import { walk } from './page.js';
 import { pageUnits } from './units.js';
 
@@ -15,12 +15,25 @@ export class Refusal extends Error {
 const name = (dict, key) => { const value = dict?.lookup?.(PDFName.of(key)); return value instanceof PDFName ? value.decodeText() : ''; };
 const dict = (from, key) => { const value = from?.lookup?.(PDFName.of(key)); return value instanceof PDFDict ? value : undefined; };
 
+// Whether anything in the file runs a script, starts a program or sends data. A link may stay.
+const ACTS = ['JavaScript', 'Launch', 'ImportData', 'SubmitForm'];
+function acts(doc) {
+  const open = doc.context.enumerateIndirectObjects().map(([, value]) => value);
+  while (open.length) {
+    const value = open.pop(), found = value instanceof PDFStream ? value.dict : value;
+    if (found instanceof PDFArray) open.push(...found.asArray());
+    else if (found instanceof PDFDict) {
+      if (found.has(PDFName.of('JS')) || ACTS.includes(name(found, 'S'))) return true;
+      open.push(...found.values());
+    }
+  }
+  return false;
+}
+
 // Encrypted files and files that act on their own are refused; forms and signed files are only read.
 function inspect(doc) {
   const catalog = doc.catalog, form = dict(catalog, 'AcroForm');
-  const acts = (action) => ['JavaScript', 'Launch', 'ImportData', 'SubmitForm'].includes(name(action, 'S'));
-  if (dict(dict(catalog, 'Names'), 'JavaScript') || acts(dict(catalog, 'OpenAction')) || dict(catalog, 'AA')
-    || form?.has(PDFName.of('XFA')))
+  if (acts(doc) || dict(dict(catalog, 'Names'), 'JavaScript') || dict(catalog, 'AA') || form?.has(PDFName.of('XFA')))
     throw new Refusal('unsupported_input');
   const fields = form?.lookup(PDFName.of('Fields')), flags = form?.lookup(PDFName.of('SigFlags'));
   return Boolean((fields instanceof PDFArray && fields.size()) || (flags instanceof PDFNumber && flags.asNumber())

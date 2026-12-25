@@ -17,10 +17,16 @@ const result = await build({
   ] },
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [{
-    name: 'no-pictures',
+    name: 'places-only',
     transform(source, id) {
+      // An ink colour stays one, or the cover of a printed page would show as a patch.
       // Only the place of a picture matters here. Decoding one can take longer than a whole call may.
-      if (id.endsWith('pdf.worker.mjs')) return once(source, 'static async buildImage({', 'static async buildImage() { throw new Error("not_drawn"); }\n  static async unusedBuildImage({');
+      if (!id.endsWith('pdf.worker.mjs')) return;
+      const inks = once(once(source, 'args = [ColorSpaceUtils.cmyk.getRgbHex(args, 0)];\n            fn = OPS.setFillRGBColor;',
+        'args = [ColorSpaceUtils.cmyk.getRgbHex(args, 0), args];\n            fn = OPS.setFillRGBColor;'),
+      'cs = stateManager.state.fillColorSpace;\n            args = [cs.getRgbHex(args, 0)];',
+      'cs = stateManager.state.fillColorSpace;\n            args = [cs.getRgbHex(args, 0), cs.name === "DeviceCMYK" ? args : undefined];');
+      return once(inks, 'static async buildImage({', 'static async buildImage() { throw new Error("not_drawn"); }\n  static async unusedBuildImage({');
     },
   }],
   build: {

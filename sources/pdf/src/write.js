@@ -1,27 +1,35 @@
 // Lays the translation over the old text in the font Rust sent. The old text stays in the file
 // underneath: this is an overlay, never a redaction. Nothing is shrunk, moved or cut to fit.
 import fontkit from '@pdf-lib/fontkit';
-import { beginText, closePath, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
+import { beginText, closePath, cmyk, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
   rgb, setFillingColor, setFontAndSize, setTextMatrix, showText } from 'pdf-lib';
 import { at, invert, multiply } from './page.js';
 import { placeOf } from './units.js';
 
-const colour = (hex) => rgb(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
+const colour = (value) => {
+  const [hex, ...inks] = value.split(' ');
+  return inks.length ? cmyk(...inks.map((ink) => Math.min(Math.max(Number(ink), 0), 1))) : rgb(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
+};
 
 // Words fill the old lines. A longer text goes on below them; one single line goes on to the right.
-export function wrap(text, room, single, measure) {
-  if (single) return [text.replace(/\s+/g, ' ').trim()];
+export function wrap(text, rooms, measure) {
+  // One old line and the room below it: a heading or a cell stays one line.
+  if (rooms.length === 2) return [text.replace(/\s+/g, ' ').trim()];
   const out = [];
   for (const paragraph of text.split(/\r?\n/)) {
     let line = '';
     for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
       const longer = line ? line + ' ' + word : word;
-      if (line && measure(longer) > room) { out.push(line); line = word; } else line = longer;
+      if (line && measure(longer) > (rooms[out.length] ?? rooms.at(-1))) { out.push(line); line = word; } else line = longer;
     }
     out.push(line);
   }
   return out;
 }
+
+// Marks that only steer a line are not letters. A joiner shapes the text, so it stays if the font has it.
+const visible = (text, font) => text.replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g,
+  (mark) => (/[\u200C\u200D]/.test(mark) && font.embedder.font.hasGlyphForCodePoint(mark.codePointAt(0)) ? mark : ''));
 
 export async function draw(doc, jobs, fonts) {
   doc.registerFontkit(fontkit);
@@ -30,6 +38,8 @@ export async function draw(doc, jobs, fonts) {
     // The tag is fixed, so the same request gives the same file.
     const tag = 'OVLAY' + String.fromCharCode(65 + i);
     embedded.push(await doc.embedFont(font.bytes, { subset: true, customName: `${tag}+${font.name}` }));
+    // fontkit cannot write a subset without any glyph, as for a text the font does not cover at all.
+    embedded.at(-1).encodeText(' .');
   }
   const pages = doc.getPages();
   const byPage = new Map();
@@ -41,11 +51,12 @@ export async function draw(doc, jobs, fonts) {
       if (!names.has(chosen)) names.set(chosen, page.node.newFontDictionary('Overlay', font.ref));
       const user = ([x, y]) => at(home, x, y).map((n) => Math.round(n * 1000) / 1000);
       covers.push(setFillingColor(colour(unit.ground)));
-      for (const [x0, y0, x1, y1] of unit.areas) {
+      for (const [x0, y0, x1, y1] of unit.covers) {
         const [a, b, c, d] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(user);
         covers.push(moveTo(...a), lineTo(...b), lineTo(...c), lineTo(...d), closePath(), fill());
       }
-      const lines = wrap(text, unit.room + 0.01, unit.slots.length === 1, (line) => font.widthOfTextAtSize(line, unit.size));
+      const lines = wrap(visible(text, font), [...unit.slots.map((slot) => slot.room), unit.room].map((room) => room + 0.01),
+        (line) => font.widthOfTextAtSize(line, unit.size));
       texts.push(setFillingColor(colour(unit.colour)));
       const [ox, oy] = placeOf(unit, 0, 0), [ux, uy] = placeOf(unit, 1, 0), [vx, vy] = placeOf(unit, 0, -1);
       const turn = multiply(home, [ux - ox, uy - oy, vx - ox, vy - oy, 0, 0]);

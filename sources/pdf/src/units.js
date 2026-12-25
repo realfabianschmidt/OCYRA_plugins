@@ -30,19 +30,28 @@ function lineItems(content, base) {
   return out;
 }
 
+// Small raised or lowered text, such as the 2 of a square metre, stays in its line.
+function level(item, last) {
+  const off = Math.abs(item.v - last.v), [small, big] = [item.size, last.size].sort((a, b) => a - b);
+  return off < NEAR * last.size || (small < 0.85 * big && off < 0.6 * big);
+}
+
 function lines(items) {
   const out = [];
   for (const item of items) {
-    const last = out.at(-1);
+    const last = out.at(-1), inked = Boolean(item.text.trim());
     const gap = last && item.u - last.end;
-    if (last && !last.done && last.angle === item.angle && last.straight === item.straight
-      && Math.abs(item.v - last.v) < NEAR * last.size && gap > -NEAR * last.size && gap < last.size) {
+    // A gap this wide lies between two columns or two cells, never between two words.
+    const wide = !inked && item.end - item.u > item.size;
+    if (last && !last.done && !wide && last.angle === item.angle && last.straight === item.straight
+      && level(item, last) && gap > -NEAR * last.size && gap < last.size) {
       if (gap > 0.2 * last.size && !/\s$/.test(last.text) && !/^\s/.test(item.text)) last.text += ' ';
       last.text += item.text;
       last.end = Math.max(last.end, item.end);
       last.parts.push(item);
-      last.size = Math.max(last.size, item.text.trim() ? item.size : 0);
-    } else if (item.text.trim()) out.push({ ...item, parts: [item], done: false });
+      if (inked && item.size > last.size) { last.size = item.size; last.v = item.v; }
+    } else if (inked) out.push({ ...item, parts: [item], done: false });
+    else if (wide && last) last.done = true;
     // White space at the end of a line only says that the line is over.
     if (item.eol && out.length) out.at(-1).done = true;
   }
@@ -50,8 +59,8 @@ function lines(items) {
     const inked = line.parts.filter((part) => part.text.trim());
     line.end = Math.max(...inked.map((part) => part.end));
     line.text = line.text.replace(/\s+/g, ' ').trim();
-    line.ascent = Math.max(...inked.map((part) => part.ascent * part.size));
-    line.descent = Math.max(...inked.map((part) => part.descent * part.size));
+    line.ascent = Math.max(...inked.map((part) => part.ascent * part.size + line.v - part.v));
+    line.descent = Math.max(...inked.map((part) => part.descent * part.size + part.v - line.v));
     const weight = new Map();
     for (const part of inked) weight.set(part.font, (weight.get(part.font) ?? 0) + part.text.trim().length);
     line.font = [...weight].sort((a, b) => b[1] - a[1])[0][0];
@@ -129,34 +138,87 @@ const hundredths = ([x0, y0, x1, y1], [w, h]) => {
   return { x, y, width: clamp(x1, w) - x, height: clamp(y1, h) - y };
 };
 
+// The box every letter of a line fills: text beside another text never shares it.
+const core = (line) => [line.u, line.v - 0.5 * line.size, line.end, line.v - 0.05 * line.size];
+// Other texts at the height of a unit. A page can hold thousands of cells, so they are kept by height.
+const BAND = 64;
+function neighbours(all) {
+  const bands = new Map();
+  const each = (from, to, visit) => { for (let k = Math.floor(from / BAND); k <= Math.floor(to / BAND); k++) visit(k); };
+  for (const line of all) {
+    const area = core(line);
+    each(area[1], area[3], (k) => { if (bands.has(k)) bands.get(k).push([line, area]); else bands.set(k, [[line, area]]); });
+  }
+  return (unit) => {
+    const found = new Map();
+    const [from, to] = [Math.min(...unit.map((line) => line.v - 1.5 * line.size)), Math.max(...unit.map((line) => line.v + line.size))];
+    each(from, to, (k) => bands.get(k)?.forEach(([line, area]) => { if (line.angle === unit[0].angle) found.set(line, area); }));
+    unit.forEach((line) => found.delete(line));
+    return [...found.values()];
+  };
+}
+const ACCENTED = /\p{Lu}\p{M}/u;
+
+// The place of each line: `cover` hides the old text and nothing else, `region` is where the new
+// one may stand. Both are null for a line that shares its place with a text of another unit.
+function place(line, right, foreign) {
+  const rim = 0.06 * line.size, bottom = line.v + line.descent + rim;
+  const own = [line.u - rim, line.v - line.ascent - rim, line.end + rim, bottom];
+  if (foreign.some((box) => touches(box, own))) return null;
+  // Accented capitals rise above most fonts' own idea of their height.
+  const high = Math.min(own[1], line.v - 0.98 * line.size);
+  const tall = foreign.some((box) => touches(box, [own[0], high, own[2], bottom])) ? own[1] : high;
+  const beside = foreign.filter((box) => box[0] >= line.end && box[1] < bottom && box[3] > tall).map((box) => box[0]);
+  return { cover: [own[0], ACCENTED.test(line.text.normalize('NFD')) ? tall : own[1], own[2], bottom],
+    region: [own[0], tall, Math.max(own[2], Math.min(right + rim, ...beside.map((u) => u - 0.25 * line.size))), bottom] };
+}
+
+// Text drawn row by row across two columns: the line above is then not the last one.
+const RECENT = 8;
+function above(groups, line) {
+  for (let i = groups.length - 1; i >= Math.max(0, groups.length - RECENT); i--) {
+    const unit = groups[i], last = unit.at(-1);
+    if (unit.length >= 64 || !continues(last, line, unit)) continue;
+    // Cells of a table are short, and the ones below them are texts of their own.
+    if (i === groups.length - 1 || last.end - last.u > 12 * last.size) return unit;
+  }
+  return null;
+}
+
 // Each unit: { text, page, editable, regions, font, size, colour, ground, angle, slots }.
 export function pageUnits(page, content, base, sheet, drawn, readOnly) {
   const all = lines(lineItems(content, base));
   for (const line of all) { line.look = look(line, drawn.pieces); line.bullet = bulleted(line, drawn.surfaces); }
   const groups = [];
   for (const line of all) {
-    const unit = groups.at(-1);
-    if (unit && unit.length < 64 && continues(unit.at(-1), line, unit)) unit.push(line);
-    else groups.push([line]);
+    const unit = above(groups, line);
+    if (unit) unit.push(line); else groups.push([line]);
   }
+  const near = neighbours(all);
   const units = [];
   for (const unit of groups) {
     const text = join(unit);
     if (!LETTER.test(text)) continue;
     const [first] = unit, right = Math.max(...unit.map((line) => line.end));
-    // A little more than the letters' own box: edges are blurred, and tails reach below it.
-    const rim = 0.06 * first.size;
-    const areas = unit.map((line) => box([[line.u - rim, line.v - line.ascent - rim], [right + rim, line.v + line.descent + rim]]
-      .map((point) => back(line.angle, point))));
+    const foreign = near(unit);
+    const sheetArea = ([u0, v0, u1, v1]) => box([[u0, v0], [u1, v1]].map((point) => back(first.angle, point)));
+    const places = unit.map((line) => place(line, right, foreign));
     const look = unit.every((line) => line.look?.plain) && first.look;
-    const grounds = look ? unit.map((line, i) => ground(areas[i], line.look, drawn.surfaces)) : [null];
+    const own = (line) => [line.u, line.v - line.ascent, line.end, line.v + line.descent];
+    const covers = unit.map((line, i) => sheetArea(places[i]?.cover ?? own(line)));
+    const grounds = look && places.every(Boolean) ? unit.map((line, i) => ground(covers[i], line.look, drawn.surfaces)) : [null];
+    // The new text may use the rest of the line only where it looks the same as under the old one.
+    const wide = unit.map((line, i) => places[i] && sheetArea(places[i].region));
+    const fits = unit.map((line, i) => wide[i] && look && ground(wide[i], line.look, drawn.surfaces) === grounds[i]);
+    const areas = covers.map((cover, i) => (fits[i] ? wide[i] : cover));
+    const ends = unit.map((line, i) => (fits[i] ? places[i].region[2] - 0.06 * line.size : line.end));
     const regions = areas.map((area) => ({ page, ...hundredths(area, sheet) }));
     // Text outside the sheet is never seen, so nobody has to translate it.
     if (regions.some((region) => region.width < 1 || region.height < 1)) continue;
     const editable = !readOnly && first.straight && Boolean(look) && grounds.every((g) => g !== null && g === grounds[0]);
     units.push({ text, page, editable, regions, font: first.font, size: first.size, colour: look?.colour, ground: grounds[0],
-      angle: first.angle, slots: unit.map((line) => ({ u: line.u, v: line.v })), room: right - first.u,
-      step: unit.length > 1 ? unit[1].v - unit[0].v : 1.2 * first.size, areas });
+      angle: first.angle, slots: unit.map((line, i) => ({ u: line.u, v: line.v, room: ends[i] - line.u })), room: right - unit.at(-1).u,
+      step: unit.length > 1 ? unit[1].v - unit[0].v : 1.2 * first.size, covers });
   }
   return units;
 }

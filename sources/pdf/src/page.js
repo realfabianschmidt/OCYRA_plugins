@@ -25,7 +25,9 @@ const corners = ([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 function colour(args) {
   const value = args[0];
-  if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  // '#rrggbb', and behind it the four inks if the page names inks.
+  if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))
+    return [value.toLowerCase(), ...(args[1]?.length === 4 ? args[1] : [])].join(' ');
   const parts = typeof value === 'object' && value ? value : args;
   if (parts.length >= 3 && [0, 1, 2].every((k) => Number.isFinite(parts[k])))
     return '#' + [0, 1, 2].map((k) => Math.round(parts[k]).toString(16).padStart(2, '0')).join('');
