@@ -11,7 +11,8 @@ const turned = (angle, [x, y]) => [[x, y], [y, -x], [-x, -y], [-y, x]][angle];
 const back = (angle, [u, v]) => [[u, v], [-v, u], [-u, -v], [v, -u]][angle];
 
 function lineItems(content, base) {
-  const out = [];
+  // PDF.js gives widths in the page's own unit, which can be larger than a point.
+  const out = [], unit = Math.hypot(base[0], base[1]);
   for (const item of content.items) {
     if (typeof item.str !== 'string') continue;
     const m = multiply(base, item.transform), size = Math.hypot(m[2], m[3]);
@@ -24,7 +25,7 @@ function lineItems(content, base) {
     const [u, v] = turned(angle, [m[4], m[5]]);
     const ascent = style.ascent > 0 && style.ascent < 1.5 ? style.ascent : 0.8;
     const descent = style.descent < 0 && style.descent > -1 ? -style.descent : 0.2;
-    out.push({ text: item.str, u, v, end: u + item.width, size, angle, straight, font: item.fontName, ascent, descent,
+    out.push({ text: item.str, u, v, end: u + item.width * unit, size, angle, straight, font: item.fontName, ascent, descent,
       eol: item.hasEOL, origin: [m[4], m[5]] });
   }
   return out;

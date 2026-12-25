@@ -112,6 +112,16 @@ test('columns drawn row by row and cells stay apart, and small raised letters st
   assert.deepEqual(await texts(page([[40, 500, 12, 'Area 40 m'], [94, 505, 7, '2'], [100, 500, 12, 'of sand']])), ['Area 40 m2 of sand']);
 });
 
+test('a page that counts in a larger unit has its places in points too', async () => {
+  const region = async (extra) => {
+    const { artifact } = await load(page([[40, 500, 12, 'Departure from the pier']], { extra }));
+    const { x, y, width, height } = artifact.track.units[0].anchor.regions[0];
+    return [x, y, width, height];
+  };
+  const [points, larger] = [await region(''), await region('/UserUnit 10 ')];
+  larger.forEach((value, i) => assert.ok(Math.abs(value - 10 * points[i]) <= 12, `${value} and ${points[i]}`));
+});
+
 test('the place of a text never takes in what stands beside it', async () => {
   const lines = [[190, 486, 12, '12.50'], [40, 500, 12, 'Grilled vegetables with fresh herbs and'], [40, 486, 12, 'bread']];
   const [first, last] = (await load(page(lines))).artifact.track.units[0].anchor.regions;
