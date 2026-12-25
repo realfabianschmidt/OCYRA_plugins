@@ -6,7 +6,7 @@ import test from 'node:test';
 // Mirrors the Rust PluginManifestV1 rules for a format package. The schema generated from Rust is not
 // available to this repository yet; replace this check with it when the app publishes the file.
 const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'capabilities', 'limits',
-  'description', 'family', 'format', 'binary', 'locales'];
+  'description', 'family', 'format', 'binary', 'documentKind', 'locales'];
 const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
 const root = 'plugins/format';
 const packages = readdirSync(root).sort();
@@ -27,7 +27,9 @@ test('every format package has a valid v1 manifest, an entry and EN/DE/FR locale
     assert.ok(Object.values(manifest.limits).every((value) => Number.isSafeInteger(value) && value > 0));
     assert.ok(existsSync(join(directory, manifest.entry)) && /^[\w.-]+$/.test(manifest.entry));
     const { format } = manifest;
-    assert.ok(['media-subtitle', 'document-tabular', 'terminology'].includes(format.target));
+    assert.ok(['media-subtitle', 'document-tabular', 'document-paged', 'terminology'].includes(format.target));
+    assert.equal(manifest.documentKind, format.target === 'document-paged' ? 'paged' : undefined, name);
+    assert.ok(format.target !== 'document-paged' || manifest.binary);
     // Which resources a terminology package reads and writes; no other target has any.
     assert.equal(Object.hasOwn(format, 'resources'), format.target === 'terminology', name);
     if (format.resources) assert.ok(format.resources.length === 1 && ['memory', 'glossary'].includes(format.resources[0]));

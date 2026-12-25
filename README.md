@@ -5,7 +5,10 @@ ES-module entry and explicit results. The synthetic foundation audit package als
 including the structured host.data.read response. A development-only builder now produces signed fixture catalogs/archives; the app proof installs
 those in a temporary profile. Product broker/host and release publication remain open.
 
-Format packages: SubRip, WebVTT, ASS/SSA, SBV, SAMI, MicroDVD, XLIFF, CSV, i18n JSON, TMX and glossary CSV; see docs/briefs/88-format-packages.md.
+Format packages: SubRip, WebVTT, ASS/SSA, SBV, SAMI, MicroDVD, XLIFF, CSV, i18n JSON, TMX, glossary CSV and PDF; see docs/briefs/88-format-packages.md.
+The PDF package is built from sources/pdf: run npm ci --ignore-scripts and npm run build there, then commit
+plugins/format/pdf/handler.js. npm run check says whether the committed script is the built one. It contains
+PDF.js, pdf-lib and fontkit, listed with their licences in plugins/format/pdf/NOTICES.txt.
 Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
