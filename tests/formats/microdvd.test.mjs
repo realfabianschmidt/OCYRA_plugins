@@ -41,6 +41,9 @@ test('a declared rate that contradicts the chosen one is refused', async () => {
 test('a default style line is dropped, and BOM and CRLF are read', async () => {
   const result = await run(request('\uFEFF{DEFAULT}{}{c:$0000FF}\r\n{0}{25}a\r\n', PAL));
   assert.deepEqual(result.artifact.track.subtitles.map((cue) => cue.text), ['a']);
+  const both = await run(request('{1}{1}25\n{DEFAULT}{}{f:Arial}\n{0}{25}a\u2028b\n', PAL));
+  assert.deepEqual(both.artifact.track.subtitles.map((cue) => cue.text), ['a\u2028b']);
+  assert.deepEqual(await run(request('{0}{25}a\n{DEFAULT}{}{f:Arial}\n', PAL)), error('invalid_input', 2));
 });
 
 test('ambiguous and malformed lines are refused with their line', async () => {

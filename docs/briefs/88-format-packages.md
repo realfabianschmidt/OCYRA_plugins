@@ -98,4 +98,5 @@ decodes UTF-8 and UTF-16; anything else arrives as bytes and is refused.
 - TMX: `en-US` no longer takes an `en-GB` variant as its source; the unit is counted as `languages`. Unknown entities, characters XML forbids and a `tu` outside `body` are refused at their own position.
 - Glossary CSV: every delimiter is quoted, so no spreadsheet starts an unguarded cell inside a value. The header row alone decides the delimiter, also with CR line ends (the table CSV package, too).
 - Both accept the same registered old language tags as the host, such as `i-klingon`.
+- MicroDVD: a `{DEFAULT}{}` line may also follow the stated rate, and a text may hold U+2028; both refused the whole file before.
 - Known limit: a `caseSensitive` value a spreadsheet translated, such as `FALSCH`, is counted as `unsupported`.

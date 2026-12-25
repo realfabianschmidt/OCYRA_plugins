@@ -4,7 +4,8 @@
 const TICKS_PER_SECOND = 254016000000n;
 const MAX_TICK = 170141183460469231731687303715884105727n;
 const MAX_CUES = 3600;
-const LINE = /^\{(\d{1,15})\}\{(\d{1,15})\}(.*)$/;
+// Lines are split at \n before; the text may hold any other character, U+2028 too.
+const LINE = /^\{(\d{1,15})\}\{(\d{1,15})\}([^]*)$/;
 const DEFAULT_STYLE = /^\{DEFAULT\}\{\}/;
 
 class Rejection extends Error {
@@ -46,7 +47,8 @@ function read(input) {
   input.split('\n').forEach((raw, index) => {
     const line = index + 1;
     if (!raw.trim()) return;
-    if (first && DEFAULT_STYLE.test(raw)) return;
+    // It may stand before or after the stated rate.
+    if (!cues.length && DEFAULT_STYLE.test(raw)) return;
     const match = LINE.exec(raw);
     if (!match) reject('invalid_input', { line });
     const [, start, end, text] = match;
