@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { zip } from './zip.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PACKAGES = ['subrip', 'webvtt', 'ass', 'sbv', 'sami', 'microdvd', 'xliff', 'csv', 'i18n-json', 'tmx', 'glossary-csv', 'pdf']
+const PACKAGES = ['subrip', 'webvtt', 'ass', 'sbv', 'sami', 'microdvd', 'xliff', 'csv', 'i18n-json', 'tmx', 'glossary-csv', 'pdf', 'docx', 'xlsx']
   .map((name) => `plugins/format/${name}`).concat('plugins/translation/deepl', 'plugins/speech/voxtral', 'plugins/audit/foundation-policy');
 const DOMAIN = Buffer.from('catalog-signature-v1\0');
 export const DEVELOPMENT_KEY = 'ed25519:d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';

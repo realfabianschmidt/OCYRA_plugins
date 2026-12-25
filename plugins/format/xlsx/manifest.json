@@ -1,0 +1,38 @@
+{
+  "id": "format-plugin-xlsx",
+  "name": "Excel",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "format",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [],
+  "limits": {
+    "maxBatchItems": 4096,
+    "maxInputBytes": 33554432,
+    "maxOutputBytes": 33554432,
+    "timeoutMs": 5000,
+    "memoryBytes": 268435456
+  },
+  "description": "Translate the texts in the cells of an Excel workbook and keep formulas, numbers and formatting.",
+  "family": "format",
+  "format": {
+    "target": "document-paged",
+    "directions": [
+      "import",
+      "export"
+    ],
+    "extensions": [
+      "xlsx"
+    ]
+  },
+  "binary": true,
+  "documentKind": "paged",
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}
