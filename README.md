@@ -10,6 +10,8 @@ The PDF package is built from sources/pdf: run npm ci --ignore-scripts and npm r
 plugins/format/pdf/handler.js. npm run check says whether the committed script is the built one. It contains
 PDF.js, pdf-lib and fontkit, listed with their licences in plugins/format/pdf/NOTICES.txt.
 The Word and Excel packages are built the same way from sources/office and contain fflate for the archive.
+plugins/audit/foundation-adapter is a synthetic text adapter: it joins repeated spaces and questions repeated
+marks, and makes no accessibility or standards claim.
 Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
