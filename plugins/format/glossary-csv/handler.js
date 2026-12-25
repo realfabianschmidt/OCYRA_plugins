@@ -14,6 +14,10 @@ function shape(value, keys) {
 // The host's language rule: BCP 47 by structure (language, extlangs, script, region, variants,
 // extensions, private use); the registry is not consulted. An underscore is read as a hyphen.
 const TAG = /^(?:(?:[a-z]{2,3}(?:-[a-z]{3}(?![a-z0-9])){0,3}|[a-z]{4,8})(?:-[a-z]{4}(?![a-z0-9]))?(?:-(?:[a-z]{2}|[0-9]{3})(?![a-z0-9]))?((?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3})(?![a-z0-9]))*)((?:-[a-wyz0-9](?:-[a-z0-9]{2,8})+)*)(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+)$/;
+// Registered before that structure existed; the host accepts exactly these as well.
+const GRANDFATHERED = new Set(['en-gb-oed', 'i-ami', 'i-bnn', 'i-default', 'i-enochian', 'i-hak', 'i-klingon', 'i-lux',
+  'i-mingo', 'i-navajo', 'i-pwn', 'i-tao', 'i-tay', 'i-tsu', 'sgn-be-fr', 'sgn-be-nl', 'sgn-ch-de', 'art-lojban',
+  'cel-gaulish', 'no-bok', 'no-nyn', 'zh-guoyu', 'zh-hakka', 'zh-min', 'zh-min-nan', 'zh-xiang']);
 const tags = new Map();
 function languageTag(raw) {
   const text = (raw ?? '').trim().replace(/_/g, '-');
@@ -22,7 +26,9 @@ function languageTag(raw) {
 }
 function checkedTag(text) {
   // ASCII first: lower case would turn some other letters into ASCII ones.
-  const match = /^[A-Za-z0-9-]{1,255}$/.test(text) ? TAG.exec(text.toLowerCase()) : null;
+  if (!/^[A-Za-z0-9-]{1,255}$/.test(text)) return null;
+  if (GRANDFATHERED.has(text.toLowerCase())) return text;
+  const match = TAG.exec(text.toLowerCase());
   if (!match) return null;
   const variants = (match[1] ?? '').split('-').slice(1);
   const singletons = (match[2] ?? '').split('-').filter((part) => part.length === 1);
@@ -84,7 +90,7 @@ function terminologyPlugin({ read, write }) {
 // CRLF rows. A value that a spreadsheet would run as a formula gets a leading
 // apostrophe, which an import takes off again. A term that would not come back the same, such as a variant with a `|`, stays out too.
 function records(text) {
-  const header = text.split('\n', 1)[0];
+  const header = text.split(/[\r\n]/, 1)[0];
   const counts = [',', ';', '\t'].map((delimiter) => {
     let quoted = false, count = 0;
     for (const c of header) { if (c === '"') quoted = !quoted; else if (!quoted && c === delimiter) count++; }
@@ -151,7 +157,8 @@ function read(text, skip) {
 // `=1+1` is written as `'=1+1` and `'=1+1` as `''=1+1`, so every value comes back as it was.
 const guarded = (value) => (/^'*[=+\-@]/.test(value) ? `'${value}` : value);
 const plain = (value) => (/^'+[=+\-@]/.test(value) ? value.slice(1) : value);
-const cell = (value) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+// Every delimiter is quoted: a spreadsheet that splits at `;` would else start a new, unguarded cell there.
+const cell = (value) => (/[",;\t\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 function write({ terms }, skip) {
   const rows = [COLUMNS];
   for (const term of terms) {

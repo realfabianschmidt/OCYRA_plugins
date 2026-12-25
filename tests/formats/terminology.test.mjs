@@ -65,6 +65,50 @@ test('tmx: language tags follow the structure the app accepts', async () => {
   for (const tag of ['', 'd', 'de-', 'de-DE-DE', 'de-1996-1996', 'de-a-bb-a-cc', 'de-u', 'de-x', 'abcd-efg', 'toolongtag', 'dé', '\u212Ao']) assert.ok(!(await accepted(tag)), tag);
 });
 
+test('tmx: another region, script or private language is not taken for the source', async () => {
+  for (const [named, other] of [['en-US', 'en-GB'], ['zh-Hans', 'zh-Hant'], ['sr-Latn', 'sr-Cyrl'], ['x-one', 'x-two'], ['x-one', 'x-one-b']]) {
+    const read = await memory(body(`<tu srclang="${named}">${tuv('de', 'zwei')}${tuv(other, 'two')}</tu>`));
+    assert.deepEqual(read, { items: { resource: 'memory', entries: [] }, skipped: [{ reason: 'languages', count: 1 }] }, named);
+  }
+  const wider = await memory(body(`<tu srclang="en-US">${tuv('de', 'zwei')}${tuv('en', 'two')}</tu>`));
+  assert.equal(wider.items.entries[0].sourceText, 'two');
+});
+
+test('tmx: unknown entities and characters XML forbids are refused where they stand', async () => {
+  const seg = (text) => body(`<tu>\n<tuv xml:lang="en"><seg>one\n${text}</seg></tuv>${tuv('de', 'b')}</tu>`);
+  for (const name of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'nope'])
+    assert.deepEqual(await tmx(request(seg(`ab&${name};`))), fail('invalid_input', { line: 3, column: 3 }), name);
+  assert.deepEqual(await tmx(request(seg('ab&nope;').replace(/\n/g, '\r'))), fail('invalid_input', { line: 3, column: 3 }));
+  assert.deepEqual(await tmx(request(seg('ab&nope;').replace(/\n/g, '\r\n'))), fail('invalid_input', { line: 3, column: 3 }));
+  assert.deepEqual(await tmx(request(seg('a\u0001'))), fail('invalid_input', { line: 3, column: 2 }));
+  assert.deepEqual(await tmx(request(seg('<![CDATA[\u0000]]>'))), fail('invalid_input', { line: 3, column: 10 }));
+  assert.equal((await memory(seg('a&#13;\r\nb'))).items.entries[0].sourceText, 'one\na\r\nb');
+});
+
+test('tmx: a unit outside the body is refused, not dropped', async () => {
+  const unit = `<tu>${tuv('en', 'a')}${tuv('de', 'b')}</tu>`;
+  const file = `<tmx version="1.4">${unit}<header srclang="en"/><body>${unit}</body></tmx>`;
+  assert.deepEqual(await tmx(request(file)), fail('invalid_input', { line: 1, column: 20 }));
+});
+
+test('both: the old registered language tags come back', async () => {
+  const entries = ['i-klingon', 'i-default', 'en-GB-oed', 'sgn-BE-FR'].map((tag) => entry('en', tag, 'a', 'b'));
+  const { artifact } = await write(tmx, { resource: 'memory', entries });
+  assert.deepEqual(await memory(artifact.file.data.content), { items: { resource: 'memory', entries }, skipped: [] });
+  const row = await glossary(request('sourceLanguage,targetLanguage,term,approvedTranslation,forbiddenVariants,caseSensitive,domainTags\nen,i-klingon,a,b,,,'));
+  assert.equal(row.artifact.items.terms[0].targetLanguage, 'i-klingon');
+});
+
+test('glossary csv: every delimiter is quoted, and the header alone decides which one it is', async () => {
+  const term = { sourceLanguage: 'en', targetLanguage: 'de', term: 'x;=HYPERLINK(A1)', approvedTranslation: 'y\t=1+1', forbiddenVariants: [],
+    caseSensitive: false, status: 'approved', domainTags: [] };
+  const { artifact } = await write(glossary, { resource: 'glossary', terms: [term] });
+  assert.ok(artifact.file.data.content.includes('en,de,"x;=HYPERLINK(A1)","y\t=1+1",'));
+  assert.deepEqual((await glossary(request(artifact.file.data.content))).artifact.items.terms, [term]);
+  const old = await glossary(request(`sourceLanguage,targetLanguage,term,approvedTranslation,forbiddenVariants,caseSensitive,domainTags\ren,de,t,${'a;'.repeat(20)},,,\r`));
+  assert.equal(old.artifact.items.terms[0].approvedTranslation, 'a;'.repeat(20));
+});
+
 test('tmx: an entry XML cannot carry stays out of the export', async () => {
   const { artifact } = await write(tmx, { resource: 'memory', entries: [entry('en', 'de', 'a\u0001', 'b'), entry('en', 'de', 'c', 'd')] });
   assert.deepEqual(artifact.skipped, [{ reason: 'unsupported', count: 1 }]);

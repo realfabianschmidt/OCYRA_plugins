@@ -102,7 +102,7 @@ function tabularPlugin({ read, write }) {
 // Export writes UTF-8 without a BOM, the comma delimiter, CRLF rows, and every target language column.
 // CSV has no review state: a filled target reads as translated, and the state is not written back.
 function records(text) {
-  const header = text.split('\n', 1)[0];
+  const header = text.split(/[\r\n]/, 1)[0];
   const counts = [',', ';', '\t'].map((delimiter) => {
     let quoted = false, count = 0;
     for (const c of header) { if (c === '"') quoted = !quoted; else if (!quoted && c === delimiter) count++; }
