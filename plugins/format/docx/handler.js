@@ -1,5 +1,232 @@
 // Generated from sources/office by build.mjs. Contains fflate: see NOTICES.txt.
-// node_modules/fflate/esm/browser.js
+// sources/office/src/codes.js
+/** A formatting of a mere space that one can see. */
+var SEEN = /<(?:[^\s/>:]+:)?(?:u|strike|dstrike|highlight|shd|bdr|em|effect|rStyle)[\s/>]/;
+var LABELS = {
+	b: "b",
+	bCs: "b",
+	i: "i",
+	iCs: "i",
+	u: "u",
+	strike: "s",
+	superscript: "sup",
+	subscript: "sub"
+};
+/** `<b>` where bold is all that sets the text apart from the text around it. */
+function labelOf(properties, around) {
+	const added = properties.filter((one) => !around.includes(one)), lost = around.filter((one) => !properties.includes(one));
+	const names = new Set(added.map((one) => LABELS[one.split(" ", 1)[0]]));
+	return lost.length || names.size !== 1 || names.has(void 0) ? "font" : [...names][0];
+}
+/** The style most of these texts have, by length. */
+function usual(texts) {
+	const weight = /* @__PURE__ */ new Map();
+	for (const { style, text } of texts) weight.set(style, (weight.get(style) ?? 0) + text.trim().length);
+	const most = Math.max(...weight.values());
+	return texts.find(({ style }) => weight.get(style) === most);
+}
+/** Drops what means nothing, and joins what is one thing: a range without words, a comment's end and its sign. */
+function tidy(flow) {
+	const gone = new Set(flow.filter((event) => event.name === "_GoBack").map((event) => event.key)), out = [];
+	for (const event of flow) {
+		if (event.key !== void 0 && gone.has(event.key)) continue;
+		const last = out[out.length - 1];
+		if (event.closes && last?.opens === event.closes) out[out.length - 1] = {
+			parts: [...last.parts, ...event.parts],
+			label: `${last.label}/`,
+			ended: event.closes
+		};
+		else if (event.signs && last?.ended === event.signs) out[out.length - 1] = {
+			...last,
+			parts: [...last.parts, ...event.parts],
+			ended: void 0
+		};
+		else out.push(event.closes ? {
+			...event,
+			ended: event.closes
+		} : event);
+	}
+	return out;
+}
+/** Whether what begins in these also ends in them. */
+var balanced = (events) => {
+	const open = /* @__PURE__ */ new Set();
+	for (const { opens, closes } of events) {
+		if (opens) open.add(opens);
+		if (closes && !open.delete(closes)) return false;
+	}
+	return !open.size;
+};
+/** A link without words is a thing like a picture. Nothing comes back if half a range is hidden in one. */
+function joinLinks(flow) {
+	const out = [];
+	for (const event of flow) {
+		out.push(event);
+		if (!event.shut) continue;
+		const from = out.findLastIndex((one) => one.link);
+		const inside = out.slice(from);
+		if (inside.some((one) => one.text)) continue;
+		if (!balanced(inside)) return void 0;
+		out.splice(from, out.length, {
+			parts: [event.whole],
+			label: "link/",
+			linked: true
+		});
+	}
+	return out;
+}
+/**
+* The codes of one paragraph, or undefined if it needs none. `flow` is all it holds, in order: a text
+* `{ text, style, properties, open, format, close }`, a thing `{ parts, label }`, the beginning of a link
+* `{ link }` and its end `{ shut }`.
+*/
+function codesOf(all) {
+	const joined = joinLinks(all), flow = joined && tidy(joined);
+	if (!flow?.some((event) => event.text)) return void 0;
+	const speaks = (event) => event.text || event.label === "field";
+	let from = flow.findIndex(speaks), to = flow.findLastIndex(speaks);
+	const [begins, ends] = [/* @__PURE__ */ new Map(), /* @__PURE__ */ new Map()];
+	flow.forEach((event, i) => {
+		if (event.opens) begins.set(event.opens, i);
+		if (event.closes) ends.set(event.closes, i);
+	});
+	const [head, tail] = [from, to];
+	for (const [range, begin] of begins) {
+		const end = ends.get(range);
+		if (begin < head && end > head && end < tail) from = Math.min(from, begin);
+		if (end > tail && begin > head && begin < tail) to = Math.max(to, end);
+	}
+	const linkAt = (at) => {
+		const open = flow.slice(0, at + 1).findLastIndex((one) => one.link || one.shut);
+		return flow[open]?.link ? open : -1;
+	};
+	const [first, last] = [linkAt(from), linkAt(to)];
+	const around = first >= 0 && first === last ? flow[first] : void 0;
+	if (!around && first >= 0) from = first;
+	if (!around && last >= 0) to = flow.findIndex((one, i) => i > to && one.shut);
+	const inner = flow.slice(from, to + 1), texts = inner.filter((event) => event.text);
+	const base = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map([[void 0, []]]);
+	let link;
+	for (const event of inner) if (event.link) {
+		link = event;
+		groups.set(link, []);
+	} else if (event.shut) link = void 0;
+	else if (event.text) groups.get(link).push(event);
+	for (const [key, group] of groups) base.set(key, usual(group.length ? group : texts));
+	const markup = [], samples = /* @__PURE__ */ new Map(), things = /* @__PURE__ */ new Map(), counts = {
+		f: 0,
+		l: 0,
+		o: 0
+	};
+	const put = (id, label) => markup.push({
+		kind: "code",
+		id,
+		label
+	});
+	let open, linkId, at = -1;
+	const shut = () => {
+		if (open) put(`/${open.id}`, `</${open.label}>`);
+		open = void 0;
+	};
+	link = void 0;
+	inner.forEach((event) => {
+		if (event.link) {
+			shut();
+			link = event;
+			linkId = `l${++counts.l}`;
+			things.set(linkId, event);
+			samples.set(linkId, base.get(event));
+			put(linkId, "<link>");
+		} else if (event.shut) {
+			shut();
+			put(`/${linkId}`, "</link>");
+			things.set(`/${linkId}`, event);
+			link = void 0;
+		} else if (event.text) {
+			at++;
+			const usualHere = base.get(link), silent = !/\S/.test(event.text) && !SEEN.test(event.style);
+			if (silent && event.style === usualHere.style && texts[at + 1]?.style !== open?.style) shut();
+			if (!silent && event.style !== (open?.style ?? usualHere.style)) {
+				shut();
+				if (event.style !== usualHere.style) {
+					open = {
+						id: `f${++counts.f}`,
+						label: labelOf(event.properties, usualHere.properties),
+						style: event.style
+					};
+					samples.set(open.id, event);
+					put(open.id, `<${open.label}>`);
+				}
+			}
+			const before = markup[markup.length - 1];
+			if (before?.kind === "text") before.text += event.text;
+			else markup.push({
+				kind: "text",
+				text: event.text
+			});
+		} else {
+			const id = `o${++counts.o}`;
+			things.set(id, event);
+			put(id, `<${event.label}>`);
+		}
+	});
+	shut();
+	if (!markup.some((token) => token.kind === "code")) return void 0;
+	return {
+		markup,
+		samples,
+		things,
+		base: base.get(void 0),
+		before: flow.slice(0, from),
+		after: flow.slice(to + 1)
+	};
+}
+var written = (event) => event.link ? event.link : event.shut ?? event.parts?.join("") ?? "";
+/**
+* The paragraph's inside with a translation in it, or undefined if its codes cannot stand like this: every
+* link and thing comes once, a link holds words and no other link, and what begins also ends. A formatting
+* holds no other and no link: each is all of a look, so one of the two would be lost.
+*/
+function compose({ samples, things, base, before, after }, markup, render) {
+	const used = /* @__PURE__ */ new Set(), stack = [], out = before.map(written), order = [...before];
+	let link, words = false;
+	for (const token of markup) {
+		if (token.kind === "text") {
+			if (!token.text) continue;
+			words = true;
+			const sample = stack.length ? samples.get(stack[stack.length - 1]) : base;
+			out.push(`${sample.open}${sample.format}${render(token.text, sample.tag)}${sample.close}`);
+			continue;
+		}
+		const closes = token.id[0] === "/", id = closes ? token.id.slice(1) : token.id, thing = things.get(token.id);
+		if (thing) {
+			if (used.has(token.id) || thing.linked && link !== void 0) return void 0;
+			used.add(token.id);
+			out.push(written(thing));
+			order.push(thing);
+		}
+		if (id[0] === "l") {
+			if (closes ? link !== id || !words : link !== void 0) return void 0;
+			words = false;
+			link = closes ? void 0 : id;
+		}
+		if (id[0] === "o") continue;
+		const at = stack.indexOf(id);
+		if (closes ? at !== stack.length - 1 || at < 0 : stack[stack.length - 1]?.[0] === "f") return void 0;
+		if (closes) stack.pop();
+		else stack.push(id);
+	}
+	if (stack.length || used.size !== things.size) return void 0;
+	const all = [...order, ...after], begun = /* @__PURE__ */ new Set(), ended = /* @__PURE__ */ new Set();
+	const begins = new Set(all.map((event) => event.opens)), ends = new Set(all.map((event) => event.closes));
+	for (const { opens, closes, signs } of all) {
+		if (closes && begins.has(closes) && !begun.has(closes) || signs && ends.has(signs) && !ended.has(signs)) return void 0;
+		begun.add(opens);
+		ended.add(closes);
+	}
+	return [...out, ...after.map(written)].join("");
+}
+// sources/office/node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16$1 = Uint16Array;
 var i32 = Int32Array;
@@ -640,7 +867,7 @@ var td = typeof TextDecoder != "undefined" && /*#__PURE__*/ new TextDecoder();
 try {
 	td.decode(et, { stream: true });
 } catch (e) {}
-// src/refusal.js
+// sources/office/src/refusal.js
 var Refusal = class extends Error {
 	constructor(code, location) {
 		super(code);
@@ -651,7 +878,7 @@ var Refusal = class extends Error {
 var refuse = (code = "unsupported_input", location) => {
 	throw new Refusal(code, location);
 };
-// src/zip.js
+// sources/office/src/zip.js
 var MAX_MEMBERS = 4096;
 /** Everything the archive says it holds, and one part that is read. */
 var MAX_EXPANDED = 268435456;
@@ -773,7 +1000,7 @@ function replace(archive, parts) {
 	}
 	return out;
 }
-// src/xml.js
+// sources/office/src/xml.js
 var NAME = "[^\\s/>=<\"'&!?]+";
 var OPEN = new RegExp(`<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:"[^"<]*"|'[^'<]*'))*)\\s*(/?)>`, "y");
 var CLOSE = new RegExp(`</(${NAME})\\s*>`, "y");
@@ -942,7 +1169,7 @@ function scan(source, spaces, { enter, leave, text }) {
 	}
 	if (stack.length || !root) refuse();
 }
-// src/package.js
+// sources/office/src/package.js
 var SPACES$1 = {
 	"http://schemas.openxmlformats.org/package/2006/content-types": "types",
 	"http://schemas.openxmlformats.org/package/2006/relationships": "rels"
@@ -981,7 +1208,7 @@ function openPackage(bytes, mainType) {
 		signed: names.some((entry) => /^_xmlsignatures\//i.test(entry))
 	};
 }
-// src/pieces.js
+// sources/office/src/pieces.js
 /**
 * Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
 * (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
@@ -1072,7 +1299,7 @@ function splice(source, changes, from = 0, to = source.length) {
 	return parts.join("") + source.slice(at, to);
 }
 var prefixOf = (tag) => tag.includes(":") ? tag.slice(0, tag.indexOf(":") + 1) : "";
-// ../pdf/src/bytes.js
+// sources/pdf/src/bytes.js
 var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var DIGIT = (/* @__PURE__ */ new Uint8Array(128)).fill(255);
 for (let i = 0; i < 64; i++) DIGIT[ALPHABET.charCodeAt(i)] = i;
@@ -1153,10 +1380,21 @@ function sha256(bytes) {
 	for (let at = 0; at < tail.length; at += 64) block(tail, at);
 	return Array.from(h, (part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
-// src/host.js
+// sources/office/src/host.js
 var MAX_UNITS = 4096;
 var file = ({ data }) => data?.encoding === "base64" ? decode(data.bytes_base64) : refuse("invalid_input");
-var runsOf = (unit) => unit.locked ? [{
+var textOf = (markup) => markup.map((token) => token.text ?? token.label).join("");
+var codes = (markup) => JSON.stringify(markup?.map((token) => [
+	token.kind,
+	token.id,
+	token.text ?? token.label
+]));
+/** The codes of a text say more than its runs could. */
+var runsOf = (unit) => unit.markup ? [{
+	start: 0,
+	end: unit.shown.length,
+	kind: "editable"
+}] : unit.locked ? [{
 	start: 0,
 	end: unit.text.length,
 	kind: "protected"
@@ -1178,11 +1416,12 @@ function plugin({ mediaType, read, write }) {
 				sourceSha256: sha256(bytes),
 				units: units.map((unit) => ({
 					id: unit.id,
-					source: unit.text,
+					source: unit.shown ?? unit.text,
 					anchor: {
 						story: unit.id,
 						runs: runsOf(unit)
-					}
+					},
+					...unit.markup && { markup: unit.markup }
 				}))
 			}
 		};
@@ -1193,10 +1432,28 @@ function plugin({ mediaType, read, write }) {
 		const units = new Map(document.units.map((unit) => [unit.id, unit]));
 		const known = new Map(artifact.track.units.map((unit) => [unit.id, unit]));
 		const edits = [], ranges = [];
-		job.translations.forEach(({ id, text }, item) => {
+		job.translations.forEach(({ id, text, markup }, item) => {
 			const unit = units.get(id), stored = known.get(id);
-			if (!unit || stored?.source !== unit.text) refuse("unsupported_version", { item });
-			if (unit.locked && text !== unit.text) refuse("unsupported_input", { item });
+			if (!(unit && stored && (stored.markup ? stored.source === unit.shown && codes(stored.markup) === codes(unit.markup) : stored.source === unit.text))) refuse("unsupported_version", { item });
+			if (markup?.length) {
+				if (!stored.markup) refuse("unsupported_input", { item });
+				if (codes(markup) !== codes(unit.markup)) edits.push({
+					unit,
+					text: textOf(markup),
+					markup,
+					item
+				});
+				ranges.push({
+					id,
+					story: id,
+					run: 0,
+					start: 0,
+					end: textOf(markup).length
+				});
+				return;
+			}
+			if (stored.markup?.some((token) => token.kind === "code" && text.includes(token.label))) refuse("unsupported_input", { item });
+			if (unit.locked && (stored.markup || text !== unit.text)) refuse("unsupported_input", { item });
 			const slices = unit.locked ? [[0, text.length]] : share(unit, text);
 			if (text !== unit.text) edits.push({
 				unit,
@@ -1211,7 +1468,13 @@ function plugin({ mediaType, read, write }) {
 				start,
 				end
 			})).filter(({ start, end }) => end > start);
-			ranges.push(...used.length ? used : [{
+			ranges.push(...stored.markup ? [{
+				id,
+				story: id,
+				run: 0,
+				start: 0,
+				end: text.length
+			}] : used.length ? used : [{
 				id,
 				story: id,
 				run: 0,
@@ -1253,7 +1516,7 @@ function plugin({ mediaType, read, write }) {
 		}
 	};
 }
-// src/docx.js
+// sources/office/src/docx.js
 var MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 var SPACES = {
 	"http://schemas.openxmlformats.org/wordprocessingml/2006/main": "w",
@@ -1289,6 +1552,25 @@ var CHARACTERS = {
 /** What only steers the spelling check, or how the text looked before a tracked change. */
 var SILENT = set("lang noProof rPrChange");
 var off = (value) => value === "0" || value === "false" || value === "off";
+/** What a thing between the words is called. */
+var THINGS = {
+	"w:commentRangeStart": "comment",
+	"w:commentRangeEnd": "/comment",
+	"w:bookmarkStart": "bookmark",
+	"w:bookmarkEnd": "/bookmark",
+	"w:drawing": "image",
+	"w:pict": "image",
+	"w:object": "object",
+	"w:footnoteReference": "footnote",
+	"w:endnoteReference": "endnote",
+	"w:sym": "symbol",
+	"w:commentReference": "comment/",
+	"w:br": "break"
+};
+/** Containers a paragraph is not written anew with. */
+var FIRM = set("smartTag customXml dir bdo sdt ins moveTo del moveFrom");
+/** A field whose words are the document's own: a code would hide them. */
+var LINKS = /(?:^|\s)HYPERLINK\b/i;
 function paragraph(id, all, locked) {
 	const pieces = [];
 	for (const piece of all) if (piece.range === -1 && pieces.at(-1)?.range === 1) pieces.pop();
@@ -1320,10 +1602,67 @@ function paragraph(id, all, locked) {
 		groups: groupsOf(words)
 	};
 }
+/** What the reader noted down in a paragraph, as text the codes can be made of. */
+function flowOf(source, notes) {
+	const sideOf = ({ name, raw, scope }) => {
+		const key = Object.hasOwn(RANGES, name) && `${name.replace(/(?:Start|End)$/, "")} ${attribute({
+			raw,
+			scope
+		}, "w:id")}`;
+		return key ? {
+			key,
+			[RANGES[name] > 0 ? "opens" : "closes"]: key
+		} : {};
+	};
+	const whole = ({ element, run }) => {
+		const raw = source.slice(element.start, element.end);
+		return run ? `${source.slice(run.element.start, run.element.inner)}${run.format}${raw}</${run.element.tag}>` : raw;
+	};
+	return notes.map((note) => {
+		if (note.text !== void 0) return {
+			text: note.text,
+			style: note.run.style,
+			properties: note.run.properties,
+			format: note.run.format,
+			tag: note.tag,
+			open: source.slice(note.run.element.start, note.run.element.inner),
+			close: `</${note.run.element.tag}>`
+		};
+		if (note.link) return { link: source.slice(note.link.start, note.link.inner) };
+		if (note.shut) return {
+			shut: source.slice(note.shut.close, note.shut.end),
+			whole: source.slice(note.shut.start, note.shut.end)
+		};
+		if (note.field) return {
+			parts: note.field.map(whole),
+			label: "field",
+			torn: !balanced(note.field.map(({ element }) => sideOf(element)))
+		};
+		const { name } = note.element;
+		return {
+			parts: [whole(note)],
+			label: note.hidden ? "hidden" : THINGS[name] ?? "object",
+			...sideOf(note.element),
+			...name === "w:commentReference" && { signs: `w:commentRange ${attribute(note.element, "w:id")}` },
+			...name === "w:bookmarkStart" && { name: attribute(note.element, "w:name") }
+		};
+	});
+}
 function read(bytes) {
 	const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
 	const source = xmlPart(archive, name), units = [];
 	let count = 0, open = null, run = null, fields = 0, instructions = "";
+	/** Notes what stands next in the paragraph. All of a field is one thing. */
+	const note = (what) => {
+		if (open.mute) {
+			if (what.link || Object.hasOwn(RANGES, what.element?.name ?? "")) open.firm = true;
+			return;
+		}
+		if (open.field) {
+			if (what.element) open.field.push(what);
+			else open.firm = true;
+		} else open.notes.push(what);
+	};
 	const object = (element) => {
 		const piece = { object: true };
 		element.object = piece;
@@ -1340,31 +1679,51 @@ function read(bytes) {
 				if (kind === "w:p") {
 					open = {
 						id: `p${++count}`,
+						element,
 						pieces: [],
+						notes: [],
 						locked: signed || parent.bound || fields > 0
 					};
+					open.firm = open.locked;
 					return "paragraph";
 				}
 				if (kind === "w:sdtPr") return "control";
 				return BLOCKS.has(kind) ? "blocks" : "skip";
 			case "control":
 				if (kind.endsWith(":dataBinding")) {
-					if (open) open.locked = true;
+					if (open) open.locked = open.firm = true;
 					else element.control.bound = true;
 				}
 				return "control";
 			case "paragraph":
 				if (kind === "w:r") {
 					run = {
+						element,
 						style: "",
+						format: "",
+						properties: [],
 						hidden: false,
 						silent: []
 					};
 					return "run";
 				}
-				if (kind === "w:pPr") return "format";
+				if (kind === "w:pPr") {
+					open.head = element;
+					return "format";
+				}
 				if (kind === "w:sdtPr") return "control";
-				if (kind === "w:fldSimple") instructions += ` ${attribute(element, "w:instr") ?? ""} `;
+				if (FIRM.has(kind)) open.firm = true;
+				if (kind === "w:hyperlink") {
+					if (element.within) open.firm = true;
+					note({ link: element });
+				}
+				if (kind === "w:fldSimple") {
+					const command = attribute(element, "w:instr") ?? "";
+					instructions += ` ${command} `;
+					if (LINKS.test(command)) open.firm = true;
+					note({ field: [{ element }] });
+					open.mute ??= element;
+				}
 				if (kind === "w:fldSimple" || TRACKED.has(kind)) {
 					open.locked = true;
 					return "paragraph";
@@ -1374,6 +1733,7 @@ function read(bytes) {
 					return "skip";
 				}
 				if (INLINE.has(kind)) return "paragraph";
+				if (kind !== "w:proofErr") note({ element });
 				if (Object.hasOwn(RANGES, kind)) {
 					const key = attribute(element, "w:id");
 					open.pieces.push({
@@ -1388,28 +1748,56 @@ function read(bytes) {
 				}
 				return NEUTRAL.has(kind) ? "skip" : object(element);
 			case "format":
-				if (GONE.has(kind)) open.locked = true;
+				if (GONE.has(kind)) open.locked = open.firm = true;
 				return "format";
 			case "style":
 				if (kind === "w:vanish" && !off(attribute(element, "w:val"))) run.hidden = true;
+				if (kind === "w:rPrChange") open.firm = true;
 				if (SILENT.has(kind)) run.silent.push(element);
+				else run.properties.push(`${kind === "w:vertAlign" ? attribute(element, "w:val") : kind.slice(2)} ${element.raw}`);
 				return "skip";
 			case "run": {
 				if (kind === "w:rPr") return "style";
 				if (kind === "w:t") return "text";
-				if (kind === "w:instrText") return "instruction";
+				if (kind === "w:instrText") {
+					note({
+						element,
+						run
+					});
+					return "instruction";
+				}
 				if (kind === "w:fldChar") {
 					const step = attribute(element, "w:fldCharType");
-					if (step === "begin") fields++;
-					else if (step === "end") {
+					if (step === "begin") {
+						if (!fields++ && !open.mute) {
+							open.field = [];
+							open.command = "";
+							open.fieldIn = element.within;
+						}
+					}
+					note({
+						element,
+						run
+					});
+					if (step === "end") {
 						if (--fields < 0) refuse();
+						if (!fields && !open.mute) {
+							if (!open.field || LINKS.test(open.command) || open.fieldIn !== element.within) open.firm = true;
+							else open.notes.push({ field: open.field });
+							open.field = null;
+						}
 					}
 					open.locked = true;
 					return "skip";
 				}
-				if (NEUTRAL.has(kind)) return "skip";
 				const breaks = kind === "w:br" ? attribute(element, "w:type") ?? "textWrapping" : "textWrapping";
-				return Object.hasOwn(CHARACTERS, kind) && breaks === "textWrapping" ? "sign" : object(element);
+				const clears = kind === "w:br" && attribute(element, "w:clear") !== void 0;
+				if (Object.hasOwn(CHARACTERS, kind) && breaks === "textWrapping" && !clears) return "sign";
+				if (kind !== "w:lastRenderedPageBreak") note({
+					element,
+					run
+				});
+				return NEUTRAL.has(kind) ? "skip" : object(element);
 			}
 			case "object":
 				element.object = parent.object;
@@ -1419,6 +1807,16 @@ function read(bytes) {
 		}
 	};
 	const add = (element, text, sign) => {
+		if (run.hidden || open.field) note({
+			element,
+			run,
+			hidden: run.hidden
+		});
+		else if (text) note({
+			text,
+			run,
+			tag: element.tag
+		});
 		if (!run.hidden) open.pieces.push({
 			text,
 			sign,
@@ -1434,6 +1832,7 @@ function read(bytes) {
 			element.control = parent?.name === "w:sdt" ? parent : parent?.control;
 			element.hold = HOLDS.has(element.name) ? element.start : parent?.hold;
 			element.bound = parent?.bound;
+			element.within = parent?.name === "w:hyperlink" ? parent : parent?.within;
 			element.role = place(element, parent);
 			element.text = "";
 			return element.role === "text" || element.role === "instruction";
@@ -1449,14 +1848,30 @@ function read(bytes) {
 					end,
 					text: ""
 				}));
+				run.format = source.slice(element.start, element.end);
 				run.style = splice(source, silent, element.inner, element.close).replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, "");
-			} else if (role === "instruction") instructions += element.text;
-			else if (role === "text") {
+			} else if (role === "instruction") {
+				instructions += element.text;
+				open.command += element.text;
+			} else if (role === "text") {
 				const kept = attribute(element, "xml:space") === "preserve" ? element.text : element.text.replace(/^[ \t\n]+|[ \t\n]+$/g, "");
 				add(element, kept.replace(/[\t\n\r]/g, " "), false);
 			} else if (role === "sign") add(element, CHARACTERS[element.name], true);
+			else if (role === "paragraph" && element.name === "w:hyperlink") note({ shut: element });
+			else if (role === "paragraph" && element === open.mute) open.mute = void 0;
 			else if (role === "paragraph" && element.name === "w:p") {
-				const unit = paragraph(open.id, open.pieces, open.locked);
+				const unit = paragraph(open.id, open.pieces, open.locked), { head } = open;
+				const flow = unit && !open.firm && !open.field ? flowOf(source, open.notes) : void 0;
+				const codes = flow && !flow.some((event) => event.torn) ? codesOf(flow) : void 0;
+				if (codes) Object.assign(unit, {
+					codes: {
+						...codes,
+						start: head?.end ?? element.inner,
+						end: element.close
+					},
+					markup: codes.markup,
+					shown: textOf(codes.markup)
+				});
 				if (unit) units.push(unit);
 				open = null;
 			}
@@ -1488,7 +1903,13 @@ function render(text, tag) {
 function write({ archive, name, source }, edits) {
 	const changes = edits.flatMap((edit) => {
 		if (!legalText(edit.text)) refuse("invalid_input", { item: edit.item });
-		return changesOf(edit, render);
+		if (!edit.markup) return changesOf(edit, render);
+		const { codes } = edit.unit, text = compose(codes, edit.markup, render);
+		return [{
+			start: codes.start,
+			end: codes.end,
+			text: text ?? refuse("unsupported_input", { item: edit.item })
+		}];
 	});
 	return replace(archive, /* @__PURE__ */ new Map([[name, toBytes(splice(source, changes))]]));
 }

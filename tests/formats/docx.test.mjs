@@ -32,13 +32,27 @@ const bodyOf = (bytes) => {
   const xml = unzip(bytes).get('word/document.xml').content.toString('utf8');
   return xml.slice(xml.indexOf('<w:body>') + 8, xml.indexOf('<w:sectPr/>'));
 };
+/** `Read <b>this</b>` with the codes the unit has, each by its label and in its order; `<b#2>` is the second of them. */
+function coded(unit, written) {
+  const codes = unit.markup.filter((token) => token.kind === 'code');
+  const markup = written.split(/(<[^<>]+>)/).filter(Boolean).map((part) => {
+    if (part[0] !== '<') return { kind: 'text', text: part };
+    const [label, nth = '1'] = part.slice(1, -1).split('#');
+    return codes.filter((code) => code.label === `<${label}>`)[nth - 1] ?? assert.fail(part);
+  });
+  return { id: unit.id, text: markup.map((token) => token.text ?? token.label).join(''), markup };
+}
+const place = async (body, written, index = 0) => {
+  const bytes = doc(body), source = await track(bytes), result = await write(bytes, source, [coded(source.units[index], written)]);
+  return result.status === 'ok' ? bodyOf(Buffer.from(result.artifact.file.data.bytes_base64, 'base64')) : result.error.code;
+};
 /** The body after one paragraph got another text. */
 async function edit(body, text, index = 0) {
   const bytes = doc(body), source = await track(bytes), result = await write(bytes, source, [{ id: source.units[index].id, text }]);
   assert.equal(result.status, 'ok', JSON.stringify(result.error));
   return bodyOf(Buffer.from(result.artifact.file.data.bytes_base64, 'base64'));
 }
-const kinds = async (body) => (await track(doc(body))).units.map((unit) => `${unit.anchor.runs[0].kind}:${unit.source}`);
+const kinds = async (body) => (await track(doc(body))).units.map((unit) => `${unit.anchor.runs.some((run) => run.kind === 'editable') ? 'editable' : 'protected'}:${unit.source}`);
 
 test('every paragraph of the body is a unit, in cells too, and equal texts stay two', async () => {
   const bytes = read('docx-source.docx'), { units, sourceSha256 } = await track(bytes);
@@ -47,14 +61,15 @@ test('every paragraph of the body is a unit, in cells too, and equal texts stay 
   assert.equal(new Set(units.map((unit) => unit.id)).size, 7);
   const route = units.at(-1);
   assert.equal(route.source.split('\n').length, 44);
-  assert.equal(route.anchor.runs.length, 88);
-  assert.ok(units.every((unit) => unit.anchor.runs.every((run) => run.kind === 'editable')));
+  assert.equal(route.markup.filter((token) => token.kind === 'code').length, 88);
+  assert.deepEqual(route.anchor.runs, [{ start: 0, end: route.source.length, kind: 'editable' }]);
+  assert.ok(units.every((unit) => unit.anchor.runs.some((run) => run.kind === 'editable')));
 });
 
 test('unchanged text gives the very same file', async () => {
   for (const name of ['docx-source.docx', 'docx-full.docx', 'docx-language.docx']) {
     const bytes = read(name), source = await track(bytes);
-    const { artifact } = await write(bytes, source, source.units.map(({ id, source: text }) => ({ id, text })));
+    const { artifact } = await write(bytes, source, source.units.map(({ id, source: text, markup }) => ({ id, text, ...(markup && { markup }) })));
     assert.equal(artifact.outputSha256, sha(bytes), name);
     assert.deepEqual(artifact.ranges.map(({ start, end }) => [start, end]), source.units.flatMap((unit) => unit.anchor.runs.map(({ start, end }) => [start, end])));
   }
@@ -74,10 +89,14 @@ test('one of two equal phrases changes, and every other part keeps its compresse
 
 test('all paragraphs change and read back in their places', async () => {
   const bytes = read('docx-source.docx'), source = await track(bytes);
-  const texts = source.units.map(({ id, source: text }) => ({ id, text: text.split('\n').map((line) => `Über & <${line}> – länger`).join('\n') }));
+  const change = (text) => text.split('\n').map((line) => (line ? `Über & <${line}> – länger` : line)).join('\n');
+  const texts = source.units.map(({ id, source: text, markup: old }) => {
+    const markup = old?.map((token) => (token.kind === 'text' ? { ...token, text: change(token.text) } : token));
+    return markup ? { id, text: markup.map((token) => token.text ?? token.label).join(''), markup } : { id, text: change(text) };
+  });
   const { artifact } = await write(bytes, source, texts);
   const again = await track(Buffer.from(artifact.file.data.bytes_base64, 'base64'));
-  assert.deepEqual(again.units.map(({ id, source: text }) => ({ id, text })), texts);
+  assert.deepEqual(again.units.map(({ id, source: text }) => ({ id, text })), texts.map(({ id, text }) => ({ id, text })));
   assert.deepEqual(again.units.map((unit) => unit.anchor.story), source.units.map((unit) => unit.anchor.story));
 });
 
@@ -91,11 +110,11 @@ test('what stays the same keeps its formatting, the rest takes that of the text 
 });
 
 test('a sentence Word cut into pieces of one formatting is one run', async () => {
-  const body = p(r('Har', '<w:b/><w:lang w:val="en-US"/>'), '<w:proofErr w:type="spellStart"/>', r('bour ', '<w:b/>'), '<w:bookmarkStart w:id="1" w:name="x"/><w:bookmarkEnd w:id="1"/>', r('report', '<w:b/><w:noProof/>'));
+  const body = p(r('Har', '<w:b/><w:lang w:val="en-US"/>'), '<w:proofErr w:type="spellStart"/>', r('bour ', '<w:b/>'), '<w:bookmarkStart w:id="1" w:name="_GoBack"/><w:bookmarkEnd w:id="1"/>', r('report', '<w:b/><w:noProof/>'));
   const [unit] = (await track(doc(body))).units;
   assert.deepEqual([unit.source, unit.anchor.runs], ['Harbour report', [{ start: 0, end: 14, kind: 'editable' }]]);
   const next = await edit(body, 'Hafenbericht');
-  assert.ok(next.includes('<w:bookmarkStart w:id="1" w:name="x"/><w:bookmarkEnd w:id="1"/>') && next.includes('>Hafenbericht<') && !/bour|report/.test(next));
+  assert.ok(next.includes('<w:bookmarkStart w:id="1" w:name="_GoBack"/><w:bookmarkEnd w:id="1"/>') && next.includes('>Hafenbericht<') && !/bour|report/.test(next));
 });
 
 test('text stays on its side of a picture and in the formatting words had', async () => {
@@ -119,8 +138,11 @@ test('a comment or bookmark keeps words, and one a field repeats locks the parag
   assert.equal(await edit(p(r('The '), comment(r('harbour')), r(' is closed')), 'The port is closed'), p(r('The '), comment(r('port')), r(' is closed')));
   const repeat = p(field('begin'), '<w:r><w:instrText> REF F</w:instrText></w:r><w:r><w:instrText>ig \\h</w:instrText></w:r>', field('end'), r('x'));
   const partly = p(r('See '), named(r('Figure')), r(' now')), whole = p(named(r('Figure')));
-  assert.deepEqual(await kinds(partly + whole), ['editable:See Figure now', 'editable:Figure']);
-  assert.deepEqual(await kinds(partly + whole.replaceAll('Fig"', 'Other"') + repeat), ['protected:See Figure now', 'editable:Figure', 'protected:x']);
+  assert.deepEqual(await kinds(partly + whole), ['editable:See <bookmark>Figure</bookmark> now', 'editable:Figure']);
+  assert.deepEqual(await kinds(partly + whole.replaceAll('Fig"', 'Other"') + repeat), ['editable:See <bookmark>Figure</bookmark> now', 'editable:Figure', 'editable:<field>x']);
+  // Without the codes nobody knows which words the field shall repeat.
+  const bytes = doc(partly + whole.replaceAll('Fig"', 'Other"') + repeat);
+  assert.equal(await code(write(bytes, await track(bytes), [{ id: 'p1', text: 'Siehe Bild' }])), 'unsupported_input');
 });
 
 test('only the present formatting hides a text', async () => {
@@ -137,16 +159,17 @@ test('breaks, tabs, hyphens and spaces are characters of the text', async () => 
 });
 
 const picture = (kind) => `<w:r><w:drawing><wp:${kind}><w:txbxContent>${p(r('Inside'))}</w:txbxContent></wp:${kind}></w:drawing></w:r>`;
+const NOTE = '<w:r><w:footnoteReference w:id="2"/></w:r>';
 const field = (step) => `<w:r><w:fldChar w:fldCharType="${step}"/></w:r>`;
-test('a paragraph plain text cannot describe is shown and locked', async () => {
+test('what stands between words is a code, and a tracked change locks', async () => {
   assert.deepEqual(await kinds([
     p(picture('inline'), r('Beside'), '<w:r><w:footnoteReference w:id="2"/></w:r>'), p(r('Around '), picture('anchor'), r('it')), p(r('Before '), picture('inline'), r('after')),
     p(r('Note'), '<w:r><w:footnoteReference w:id="2"/></w:r>', r(' inside')), p(r('Page '), '<w:fldSimple w:instr="PAGE">', r('3'), '</w:fldSimple>'),
     p('<w:hyperlink w:anchor="a">', r('All of '), r('a link'), '</w:hyperlink>'), p(r('Part of '), '<w:hyperlink w:anchor="a">', r('a link'), '</w:hyperlink>'),
     p(r('Old'), '<w:del w:id="1"><w:r><w:delText>gone</w:delText></w:r></w:del>', '<w:ins w:id="2">', r(' new'), '</w:ins>'),
     p('<w:pPr><w:rPr><w:del w:id="3"/></w:rPr></w:pPr>', r('Joined')), p(r('Column'), '<w:r><w:br w:type="page"/></w:r>'), p(r('  ')), p(r('Seen'), r('hidden', '<w:vanish/>'), r(' too', '<w:vanish w:val="0"/>')),
-  ].join('')), ['editable:Beside', 'editable:Around it', 'protected:Before after', 'protected:Note inside', 'protected:Page 3', 'editable:All of a link',
-    'protected:Part of a link', 'protected:Old new', 'protected:Joined', 'editable:Column', 'editable:Seen too']);
+  ].join('')), ['editable:Beside', 'editable:Around <image>it', 'editable:Before <image>after', 'editable:Note<footnote> inside', 'editable:Page <field>', 'editable:All of a link',
+    'editable:Part of <link>a link</link>', 'protected:Old new', 'protected:Joined', 'editable:Column', 'editable:Seen<hidden><font> too</font>']);
   // A table of contents is one field over many paragraphs, and Word writes a bound control itself.
   const control = (bound) => `<w:sdt><w:sdtPr>${bound}</w:sdtPr><w:sdtContent>${p(r('Title'))}</w:sdtContent></w:sdt>`;
   assert.deepEqual(await kinds(p(field('begin'), '<w:r><w:instrText>TOC</w:instrText></w:r>', field('separate'), r('One')) + p(r('Two')) + p(field('end')) + p(r('Three'))
@@ -189,10 +212,107 @@ test('hostile and unknown files are refused with a code', async () => {
 });
 
 test('a translation of another reading or of locked text is refused with its place', async () => {
-  const bytes = doc(p(r('Free')) + p(r('Page '), '<w:fldSimple w:instr="PAGE">', r('3'), '</w:fldSimple>')), source = await track(bytes);
+  const bytes = doc(p(r('Free')) + p(r('Page '), '<w:ins w:id="2">', r('3'), '</w:ins>')), source = await track(bytes);
   assert.deepEqual((await write(bytes, source, [{ id: 'p1', text: 'Frei' }, { id: 'p2', text: 'Seite 3' }])).error, { code: 'unsupported_input', location: { item: 1 } });
   assert.deepEqual((await write(bytes, source, [{ id: 'p1', text: 'a\0' }])).error, { code: 'invalid_input', location: { item: 0 } });
   const other = structuredClone(source);
   other.units[0].source = 'Changed';
   assert.equal(await code(write(bytes, other, [{ id: 'p1', text: 'x' }])), 'unsupported_version');
+});
+
+test('formatting goes where the translator puts its codes', async () => {
+  const body = p('<w:pPr><w:jc w:val="left"/></w:pPr>', r('Read the '), r('whole manual', '<w:b/>'), r(' and '), r('all notes', '<w:b/>'), r(' before use.'));
+  const [unit] = (await track(doc(body))).units;
+  assert.equal(unit.source, 'Read the <b>whole manual</b> and <b>all notes</b> before use.');
+  assert.deepEqual(unit.markup.filter((token) => token.kind === 'code').map((token) => token.id), ['f1', '/f1', 'f2', '/f2']);
+  assert.equal(await place(body, 'Vor Gebrauch <b#2>alle Hinweise</b#2> und das <b>ganze Handbuch</b> lesen.'),
+    p('<w:pPr><w:jc w:val="left"/></w:pPr>', r('Vor Gebrauch '), r('alle Hinweise', '<w:b/>'), r(' und das '), r('ganze Handbuch', '<w:b/>'), r(' lesen.')));
+  // A formatting may go, or come twice. Half of it says nothing.
+  assert.equal(await place(body, 'Alles <b>lesen</b>'), p('<w:pPr><w:jc w:val="left"/></w:pPr>', r('Alles '), r('lesen', '<w:b/>')));
+  assert.equal(await place(body, '<b>A</b> b <b>C</b>'), p('<w:pPr><w:jc w:val="left"/></w:pPr>', r('A', '<w:b/>'), r(' b '), r('C', '<w:b/>')));
+  const small = p(r('A long beginning '), r('a', '<w:b/>'), r('b', '<w:i/>'));
+  for (const lost of ['<b>a <i>b</i></b>', '<b>a <i>b</b></i>']) assert.equal(await place(small, lost), 'unsupported_input', lost);
+  for (const half of ['<b>A', 'A</b>', '</b>A<b>', '<b><b>A</b></b>']) assert.equal(await place(body, half), 'unsupported_input', half);
+  const labels = async (...runs) => (await track(doc(p(r('A long beginning '), ...runs)))).units[0].source;
+  assert.equal(await labels(r('a', '<w:i/><w:iCs/>'), r('b', '<w:vertAlign w:val="superscript"/>'), r('c', '<w:b/><w:i/>'), r(' ', '<w:b/>'), r('_', '<w:u/>'), r(' ', '<w:u/>')),
+    'A long beginning <i>a</i><sup>b</sup><font>c </font><u>_ </u>');
+  assert.equal(await labels(r('a', '<w:b/>'), r(' '), r('b', '<w:b/>'), r(' '), r('c')), 'A long beginning <b>a b</b> c');
+  assert.equal((await track(doc(p(r('Mostly bold here', '<w:b/>'), r(' not'))))).units[0].source, 'Mostly bold here<font> not</font>');
+});
+
+test('a link, a note, a picture and a field move with the words', async () => {
+  const link = (inner) => `<w:hyperlink w:anchor="a">${inner}</w:hyperlink>`, note = '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r>';
+  const page = [field('begin'), '<w:r><w:instrText> PAGE </w:instrText></w:r>', field('separate'), r('3', '<w:b/>'), field('end')].join('');
+  const body = p(r('See '), link(r('the ', '<w:u/>') + r('map', '<w:u/><w:b/>')), note, r(' on page '), page);
+  assert.deepEqual(await kinds(body), ['editable:See <link>the <b>map</b></link><footnote> on page <field>']);
+  assert.equal(await place(body, 'Auf Seite <field> zeigt<footnote> <link>die <b>Karte</b></link> es'),
+    p(r('Auf Seite '), page, r(' zeigt'), note, r(' '), link(r('die ', '<w:u/>') + r('Karte', '<w:u/><w:b/>')), r(' es')));
+  for (const wrong of ['Ohne <link>alles</link>', 'Auf <field> <field> <link>x</link><footnote>', '<field><footnote></link>x<link>', '<field><footnote><link>x', 'Karte<link></link><footnote><field>']) assert.equal(await place(body, wrong), 'unsupported_input', wrong);
+  // One run may hold all of it, and a picture in a link is one thing.
+  const mixed = p('<w:r><w:rPr><w:i/></w:rPr><w:t>One</w:t><w:footnoteReference w:id="1"/><w:t>two</w:t><w:lastRenderedPageBreak/><w:br w:type="page"/><w:t>three</w:t></w:r>', '<w:hyperlink w:anchor="b">', picture('inline'), '</w:hyperlink>', r('!', '<w:i/>'));
+  assert.deepEqual(await kinds(mixed), ['editable:One<footnote>two<break>three<link/>!']);
+  const i = (inner) => `<w:r><w:rPr><w:i/></w:rPr>${inner}</w:r>`;
+  assert.equal(await place(mixed, '<link/>Drei<break>eins<footnote>'), p(`<w:hyperlink w:anchor="b">${picture('inline')}</w:hyperlink>`, r('Drei', '<w:i/>'), i('<w:br w:type="page"/>'), r('eins', '<w:i/>'), i('<w:footnoteReference w:id="1"/>')));
+});
+
+test('a comment on some words moves with them and never ends before it begins', async () => {
+  const body = p(r('The '), '<w:commentRangeStart w:id="1"/>', r('harbour'), '<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>', r(' is closed'));
+  assert.deepEqual(await kinds(body), ['editable:The <comment>harbour</comment> is closed']);
+  assert.equal(await place(body, '<comment>Hafen</comment> zu'), p('<w:commentRangeStart w:id="1"/>', r('Hafen'), '<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>', r(' zu')));
+  assert.equal(await place(body, 'Zu</comment> der <comment>Hafen'), 'unsupported_input');
+  // It may begin before the first word or end after the last, also around a link.
+  const [begin, end] = ['<w:commentRangeStart w:id="1"/>', '<w:commentRangeEnd w:id="1"/>'];
+  assert.deepEqual(await kinds(p(begin, r('One'), end, r(' two')) + p(r('one '), begin, r('two'), end) + p(begin, r('one two'), end)
+    + p(begin, `<w:hyperlink w:anchor="a">${r('one')}${end}${r(' two')}</w:hyperlink>`)),
+    ['editable:<comment>One</comment> two', 'editable:one <comment>two</comment>', 'editable:one two', 'editable:<comment><link>one</comment> two</link>']);
+});
+
+test('a field over paragraphs, a link made of a field and containers inside a sentence stay as they were', async () => {
+  const old = (command) => p(r('See '), field('begin'), `<w:r><w:instrText> ${command}</w:instrText></w:r>`, field('separate'), r('the map'), field('end'));
+  assert.deepEqual(await kinds(old('HYPERLINK "a"') + old('REF a')), ['protected:See the map', 'editable:See <field>']);
+  assert.deepEqual(await kinds(p(r('A '), '<w:smartTag>', r('name', '<w:b/>'), '</w:smartTag>') + p(r('A '), '<w:sdt><w:sdtContent>', r('b'), '</w:sdtContent></w:sdt>')), ['editable:A name', 'protected:A b']);
+});
+
+test('a project that read the file before there were codes can still write it', async () => {
+  const body = p(r('Read '), r('this', '<w:b/>')), bytes = doc(body), source = await track(bytes);
+  const before = { ...source, units: [{ id: 'p1', source: 'Read this', anchor: { story: 'p1', runs: [{ start: 0, end: 5, kind: 'editable' }, { start: 5, end: 9, kind: 'editable' }] } }] };
+  const result = await write(bytes, before, [{ id: 'p1', text: 'Read that' }]);
+  assert.equal(bodyOf(Buffer.from(result.artifact.file.data.bytes_base64, 'base64')), p(r('Read '), r('that', '<w:b/>')));
+  source.units[0].markup[1].id = 'f9';
+  assert.equal(await code(write(bytes, source, [{ id: 'p1', text: 'x' }])), 'unsupported_version');
+});
+
+test('nothing hidden in a thing is torn, and no link lands in a link', async () => {
+  const link = (inner) => `<w:hyperlink w:anchor="a">${inner}</w:hyperlink>`, sign = (id = 1) => `<w:r><w:commentReference w:id="${id}"/></w:r>`;
+  const [begin, end] = ['<w:commentRangeStart w:id="1"/>', '<w:commentRangeEnd w:id="1"/>'];
+  assert.equal(await place(p(r('See '), link(picture('inline')), r(' and '), link(r('here'))), 'Hier <link>dort <link/></link>'), 'unsupported_input');
+  // Half a range inside a field or a picture's link cannot be placed, so there are no codes.
+  const ref = (inner) => field('begin') + '<w:r><w:instrText> REF a</w:instrText></w:r>' + field('separate') + inner + r('3') + field('end');
+  assert.deepEqual(await kinds(p(r('A '), ref(begin), r(' b'), end, r(' c')) + p(r('A '), link(begin + picture('inline')), r(' b'), end, r(' c')) + p(r('A '), ref(begin + end), r(' b'))),
+    ['protected:A 3 b c', 'protected:A  b c', 'editable:A <field> b']);
+  // A sign goes with the end of its own comment, also at a single point, and never before it.
+  assert.deepEqual(await kinds(p(r('A '), begin, end, sign(), r(' b')) + p(r('A '), begin, r('b'), end, NOTE, sign(), r(' c')) + p(r('A '), link(picture('inline')), sign(), r(' b'))),
+    ['editable:A <comment/> b', 'editable:A <comment>b</comment><footnote><comment/> c', 'editable:A <link/><comment/> b']);
+  assert.equal(await place(p(r('A '), begin, r('b'), end, NOTE, sign(), r(' c')), 'A <comment/><comment>b</comment><footnote>'), 'unsupported_input');
+});
+
+test('a link made of a field is locked however it is written, and tracked formatting gets no codes', async () => {
+  const split = p(r('See '), field('begin'), '<w:r><w:instrText> HYPER</w:instrText></w:r><w:r><w:instrText>LINK "x"</w:instrText></w:r>', field('separate'), r('the map'), field('end'));
+  assert.deepEqual(await kinds(split + p(r('See '), `<w:fldSimple w:instr=' HYPERLINK "x" '>`, r('the map'), '</w:fldSimple>')), ['protected:See the map', 'protected:See the map']);
+  const changed = (id) => `<w:rPrChange w:id="${id}" w:author="a"><w:rPr/></w:rPrChange>`;
+  assert.deepEqual(await kinds(p(r('Alpha ', changed(1)), r('b', '<w:b/>'), r(' c', changed(2)), NOTE, r('d'))), ['protected:Alpha b cd']);
+});
+
+test('a break that clears a picture keeps doing so, and a typed code is refused', async () => {
+  const body = p(r('One'), '<w:r><w:br w:clear="all"/></w:r>', r('two '), r('three', '<w:b/>'));
+  assert.equal(await place(body, 'Eins<break>zwei <b>drei</b>'), p(r('Eins'), '<w:r><w:br w:clear="all"/></w:r>', r('zwei '), r('drei', '<w:b/>')));
+  // Without codes it may not be lost, and at the end of a text it stays where it is.
+  assert.equal(await code(write(doc(body), await track(doc(body)), [{ id: 'p1', text: 'Eins zwei drei' }])), 'unsupported_input');
+  const clear = '<w:r><w:br w:clear="all"/></w:r>';
+  assert.equal(await edit(p(clear, r('Hello'), clear), 'Hallo'), p(clear, r('Hallo'), clear));
+  // The words a field shows are not the translator's, even when they are typed as they were.
+  const numbered = doc(p(r('Page ', '<w:b/>'), field('begin'), '<w:r><w:instrText> PAGE </w:instrText></w:r>', field('separate'), r('3'), field('end'), r(' of the book')));
+  assert.equal(await code(write(numbered, await track(numbered), [{ id: 'p1', text: 'Page 3 of the book' }])), 'unsupported_input');
+  const bytes = doc(p(r('Read '), r('this', '<w:b/>'))), source = await track(bytes);
+  assert.equal(await code(write(bytes, source, [{ id: 'p1', text: 'Lies <b>das</b>' }])), 'unsupported_input');
 });

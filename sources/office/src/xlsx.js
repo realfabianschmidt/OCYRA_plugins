@@ -1,11 +1,12 @@
 // Excel: every cell of a visible sheet that holds a text of its own is one unit. A translated cell gets
 // its text inside the sheet, so another cell that shared the old one keeps it. A text in that place is
 // never read as a formula. Numbers, formulas, hidden sheets, rows and columns are never units.
+import { codesOf, compose } from './codes.js';
 import { links, openPackage, records, xmlPart } from './package.js';
 import { changesOf, groupsOf, prefixOf, splice } from './pieces.js';
 import { attribute, escapeText, legalText, scan, toBytes } from './xml.js';
 import { replace } from './zip.js';
-import { plugin } from './host.js';
+import { plugin, textOf } from './host.js';
 import { refuse } from './refusal.js';
 
 const MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -53,20 +54,29 @@ function collector(source) {
     enter(element) {
       element.text = '';
       if (element.name === 'x:rPh') aids++;
-      if (element.name === 'x:r') { style = ''; run = element; }
+      if (element.name === 'x:r') { style = ''; run = element; Object.assign(run, { format: '', properties: [] }); } else if (run?.inFormat) {
+        run.properties.push(`${element.name === 'x:vertAlign' ? attribute(element, 'val') : element.name.slice(2)} ${element.raw}`);
+      } else if (run && element.name === 'x:rPr') run.inFormat = true;
       return element.name === 'x:t' && !aids;
     },
     leave(element) {
       if (element.name === 'x:rPh' || element.name === 'x:phoneticPr') guides.push(element);
       if (element.name === 'x:rPh') aids--;
       else if (element.name === 'x:r') run = null;
-      else if (element.name === 'x:rPr') style = source.slice(element.inner, element.close);
+      else if (element.name === 'x:rPr') {
+        style = source.slice(element.inner, element.close).trim();
+        if (run) { run.format = source.slice(element.start, element.end); run.inFormat = false; }
+      }
       else if (element.name === 'x:t' && !aids && element.text)
         pieces.push({ text: plain(element.text), sign: false, style, start: element.start, end: element.end, tag: element.tag, run });
     },
     end: () => ({ pieces, guides }),
   };
 }
+
+/** The codes of a cell with words in more than one formatting. */
+const codesIn = (pieces, source) => (pieces.every(({ run }) => run) ? codesOf(pieces.map(({ text, style, tag, run }) => ({ text, style, tag,
+  properties: run.properties, format: run.format, open: source.slice(run.start, run.inner), close: `</${run.tag}>` }))) : undefined);
 
 /** What the workbook generates or looks up by name: changing the text there would break it. */
 function fixed(archive, sheet) {
@@ -229,7 +239,9 @@ function read(bytes) {
   for (const cell of cells) {
     const { pieces, guides, body } = cell.index === undefined ? cell : shared.get(cell.index) ?? refuse();
     const text = pieces.map((piece) => piece.text).join('');
-    if (/\S/.test(text)) units.push({ id: cell.id, text, locked: signed || cell.fixed, groups: groupsOf(pieces), guides, cell, body });
+    if (!/\S/.test(text)) continue;
+    const locked = signed || cell.fixed, codes = locked || !body ? undefined : codesIn(pieces, body.source);
+    units.push({ id: cell.id, text, locked, groups: groupsOf(pieces), guides, cell, body, ...(codes && { codes, markup: codes.markup, shown: textOf(codes.markup) }) });
   }
   return { archive, name, book, calculation, anchor, formulas, units };
 }
@@ -247,13 +259,16 @@ function recalculated({ book, calculation, anchor }) {
 function write(document, edits) {
   const sheets = new Map();
   for (const edit of edits) {
-    const { unit, text, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
-    if (text.length > MAX_CELL) refuse('resource_limit', { item });
+    const { unit, text, markup, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
+    const words = markup ? markup.map((token) => (token.kind === 'text' ? token.text : '')).join('') : text;
+    // A formatting around nothing leaves no text to write.
+    if (markup && !words) refuse('unsupported_input', { item });
+    if (words.length > MAX_CELL) refuse('resource_limit', { item });
     if (!legalText(text.replace(/[\0-\x1F\uFFFE\uFFFF]/g, ''))) refuse('invalid_input', { item });
-    const changes = changesOf(edit, (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`));
+    const inOwn = (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`), changes = markup ? [] : changesOf(edit, inOwn);
     // How the old text is read aloud says nothing about the new one.
     for (const { start, end } of guides ?? []) changes.push({ start, end, text: '' });
-    const inner = body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join('');
+    const inner = markup ? compose(unit.codes, markup, inOwn) ?? refuse('unsupported_input', { item }) : body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join('');
     // The shared table may use names the sheet does not know; then its formatting cannot move there.
     for (const [, name] of inner.matchAll(/<\/?([^\s/>]+)/g)) if (prefixOf(name) !== prefix) refuse('unsupported_input', { item });
     const head = `<${cell.tag}${cell.raw.replace(/(\st\s*=\s*)(?:"[^"]*"|'[^']*')/, '$1"inlineStr"')}>`;

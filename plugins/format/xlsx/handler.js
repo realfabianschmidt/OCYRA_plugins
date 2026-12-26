@@ -1,5 +1,232 @@
 // Generated from sources/office by build.mjs. Contains fflate: see NOTICES.txt.
-// node_modules/fflate/esm/browser.js
+// sources/office/src/codes.js
+/** A formatting of a mere space that one can see. */
+var SEEN = /<(?:[^\s/>:]+:)?(?:u|strike|dstrike|highlight|shd|bdr|em|effect|rStyle)[\s/>]/;
+var LABELS = {
+	b: "b",
+	bCs: "b",
+	i: "i",
+	iCs: "i",
+	u: "u",
+	strike: "s",
+	superscript: "sup",
+	subscript: "sub"
+};
+/** `<b>` where bold is all that sets the text apart from the text around it. */
+function labelOf(properties, around) {
+	const added = properties.filter((one) => !around.includes(one)), lost = around.filter((one) => !properties.includes(one));
+	const names = new Set(added.map((one) => LABELS[one.split(" ", 1)[0]]));
+	return lost.length || names.size !== 1 || names.has(void 0) ? "font" : [...names][0];
+}
+/** The style most of these texts have, by length. */
+function usual(texts) {
+	const weight = /* @__PURE__ */ new Map();
+	for (const { style, text } of texts) weight.set(style, (weight.get(style) ?? 0) + text.trim().length);
+	const most = Math.max(...weight.values());
+	return texts.find(({ style }) => weight.get(style) === most);
+}
+/** Drops what means nothing, and joins what is one thing: a range without words, a comment's end and its sign. */
+function tidy(flow) {
+	const gone = new Set(flow.filter((event) => event.name === "_GoBack").map((event) => event.key)), out = [];
+	for (const event of flow) {
+		if (event.key !== void 0 && gone.has(event.key)) continue;
+		const last = out[out.length - 1];
+		if (event.closes && last?.opens === event.closes) out[out.length - 1] = {
+			parts: [...last.parts, ...event.parts],
+			label: `${last.label}/`,
+			ended: event.closes
+		};
+		else if (event.signs && last?.ended === event.signs) out[out.length - 1] = {
+			...last,
+			parts: [...last.parts, ...event.parts],
+			ended: void 0
+		};
+		else out.push(event.closes ? {
+			...event,
+			ended: event.closes
+		} : event);
+	}
+	return out;
+}
+/** Whether what begins in these also ends in them. */
+var balanced = (events) => {
+	const open = /* @__PURE__ */ new Set();
+	for (const { opens, closes } of events) {
+		if (opens) open.add(opens);
+		if (closes && !open.delete(closes)) return false;
+	}
+	return !open.size;
+};
+/** A link without words is a thing like a picture. Nothing comes back if half a range is hidden in one. */
+function joinLinks(flow) {
+	const out = [];
+	for (const event of flow) {
+		out.push(event);
+		if (!event.shut) continue;
+		const from = out.findLastIndex((one) => one.link);
+		const inside = out.slice(from);
+		if (inside.some((one) => one.text)) continue;
+		if (!balanced(inside)) return void 0;
+		out.splice(from, out.length, {
+			parts: [event.whole],
+			label: "link/",
+			linked: true
+		});
+	}
+	return out;
+}
+/**
+* The codes of one paragraph, or undefined if it needs none. `flow` is all it holds, in order: a text
+* `{ text, style, properties, open, format, close }`, a thing `{ parts, label }`, the beginning of a link
+* `{ link }` and its end `{ shut }`.
+*/
+function codesOf(all) {
+	const joined = joinLinks(all), flow = joined && tidy(joined);
+	if (!flow?.some((event) => event.text)) return void 0;
+	const speaks = (event) => event.text || event.label === "field";
+	let from = flow.findIndex(speaks), to = flow.findLastIndex(speaks);
+	const [begins, ends] = [/* @__PURE__ */ new Map(), /* @__PURE__ */ new Map()];
+	flow.forEach((event, i) => {
+		if (event.opens) begins.set(event.opens, i);
+		if (event.closes) ends.set(event.closes, i);
+	});
+	const [head, tail] = [from, to];
+	for (const [range, begin] of begins) {
+		const end = ends.get(range);
+		if (begin < head && end > head && end < tail) from = Math.min(from, begin);
+		if (end > tail && begin > head && begin < tail) to = Math.max(to, end);
+	}
+	const linkAt = (at) => {
+		const open = flow.slice(0, at + 1).findLastIndex((one) => one.link || one.shut);
+		return flow[open]?.link ? open : -1;
+	};
+	const [first, last] = [linkAt(from), linkAt(to)];
+	const around = first >= 0 && first === last ? flow[first] : void 0;
+	if (!around && first >= 0) from = first;
+	if (!around && last >= 0) to = flow.findIndex((one, i) => i > to && one.shut);
+	const inner = flow.slice(from, to + 1), texts = inner.filter((event) => event.text);
+	const base = /* @__PURE__ */ new Map(), groups = /* @__PURE__ */ new Map([[void 0, []]]);
+	let link;
+	for (const event of inner) if (event.link) {
+		link = event;
+		groups.set(link, []);
+	} else if (event.shut) link = void 0;
+	else if (event.text) groups.get(link).push(event);
+	for (const [key, group] of groups) base.set(key, usual(group.length ? group : texts));
+	const markup = [], samples = /* @__PURE__ */ new Map(), things = /* @__PURE__ */ new Map(), counts = {
+		f: 0,
+		l: 0,
+		o: 0
+	};
+	const put = (id, label) => markup.push({
+		kind: "code",
+		id,
+		label
+	});
+	let open, linkId, at = -1;
+	const shut = () => {
+		if (open) put(`/${open.id}`, `</${open.label}>`);
+		open = void 0;
+	};
+	link = void 0;
+	inner.forEach((event) => {
+		if (event.link) {
+			shut();
+			link = event;
+			linkId = `l${++counts.l}`;
+			things.set(linkId, event);
+			samples.set(linkId, base.get(event));
+			put(linkId, "<link>");
+		} else if (event.shut) {
+			shut();
+			put(`/${linkId}`, "</link>");
+			things.set(`/${linkId}`, event);
+			link = void 0;
+		} else if (event.text) {
+			at++;
+			const usualHere = base.get(link), silent = !/\S/.test(event.text) && !SEEN.test(event.style);
+			if (silent && event.style === usualHere.style && texts[at + 1]?.style !== open?.style) shut();
+			if (!silent && event.style !== (open?.style ?? usualHere.style)) {
+				shut();
+				if (event.style !== usualHere.style) {
+					open = {
+						id: `f${++counts.f}`,
+						label: labelOf(event.properties, usualHere.properties),
+						style: event.style
+					};
+					samples.set(open.id, event);
+					put(open.id, `<${open.label}>`);
+				}
+			}
+			const before = markup[markup.length - 1];
+			if (before?.kind === "text") before.text += event.text;
+			else markup.push({
+				kind: "text",
+				text: event.text
+			});
+		} else {
+			const id = `o${++counts.o}`;
+			things.set(id, event);
+			put(id, `<${event.label}>`);
+		}
+	});
+	shut();
+	if (!markup.some((token) => token.kind === "code")) return void 0;
+	return {
+		markup,
+		samples,
+		things,
+		base: base.get(void 0),
+		before: flow.slice(0, from),
+		after: flow.slice(to + 1)
+	};
+}
+var written = (event) => event.link ? event.link : event.shut ?? event.parts?.join("") ?? "";
+/**
+* The paragraph's inside with a translation in it, or undefined if its codes cannot stand like this: every
+* link and thing comes once, a link holds words and no other link, and what begins also ends. A formatting
+* holds no other and no link: each is all of a look, so one of the two would be lost.
+*/
+function compose({ samples, things, base, before, after }, markup, render) {
+	const used = /* @__PURE__ */ new Set(), stack = [], out = before.map(written), order = [...before];
+	let link, words = false;
+	for (const token of markup) {
+		if (token.kind === "text") {
+			if (!token.text) continue;
+			words = true;
+			const sample = stack.length ? samples.get(stack[stack.length - 1]) : base;
+			out.push(`${sample.open}${sample.format}${render(token.text, sample.tag)}${sample.close}`);
+			continue;
+		}
+		const closes = token.id[0] === "/", id = closes ? token.id.slice(1) : token.id, thing = things.get(token.id);
+		if (thing) {
+			if (used.has(token.id) || thing.linked && link !== void 0) return void 0;
+			used.add(token.id);
+			out.push(written(thing));
+			order.push(thing);
+		}
+		if (id[0] === "l") {
+			if (closes ? link !== id || !words : link !== void 0) return void 0;
+			words = false;
+			link = closes ? void 0 : id;
+		}
+		if (id[0] === "o") continue;
+		const at = stack.indexOf(id);
+		if (closes ? at !== stack.length - 1 || at < 0 : stack[stack.length - 1]?.[0] === "f") return void 0;
+		if (closes) stack.pop();
+		else stack.push(id);
+	}
+	if (stack.length || used.size !== things.size) return void 0;
+	const all = [...order, ...after], begun = /* @__PURE__ */ new Set(), ended = /* @__PURE__ */ new Set();
+	const begins = new Set(all.map((event) => event.opens)), ends = new Set(all.map((event) => event.closes));
+	for (const { opens, closes, signs } of all) {
+		if (closes && begins.has(closes) && !begun.has(closes) || signs && ends.has(signs) && !ended.has(signs)) return void 0;
+		begun.add(opens);
+		ended.add(closes);
+	}
+	return [...out, ...after.map(written)].join("");
+}
+// sources/office/node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16$1 = Uint16Array;
 var i32 = Int32Array;
@@ -640,7 +867,7 @@ var td = typeof TextDecoder != "undefined" && /*#__PURE__*/ new TextDecoder();
 try {
 	td.decode(et, { stream: true });
 } catch (e) {}
-// src/refusal.js
+// sources/office/src/refusal.js
 var Refusal = class extends Error {
 	constructor(code, location) {
 		super(code);
@@ -651,7 +878,7 @@ var Refusal = class extends Error {
 var refuse = (code = "unsupported_input", location) => {
 	throw new Refusal(code, location);
 };
-// src/zip.js
+// sources/office/src/zip.js
 var MAX_MEMBERS = 4096;
 /** Everything the archive says it holds, and one part that is read. */
 var MAX_EXPANDED = 268435456;
@@ -773,7 +1000,7 @@ function replace(archive, parts) {
 	}
 	return out;
 }
-// src/xml.js
+// sources/office/src/xml.js
 var NAME = "[^\\s/>=<\"'&!?]+";
 var OPEN = new RegExp(`<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:"[^"<]*"|'[^'<]*'))*)\\s*(/?)>`, "y");
 var CLOSE = new RegExp(`</(${NAME})\\s*>`, "y");
@@ -942,7 +1169,7 @@ function scan(source, spaces, { enter, leave, text }) {
 	}
 	if (stack.length || !root) refuse();
 }
-// src/package.js
+// sources/office/src/package.js
 var SPACES$1 = {
 	"http://schemas.openxmlformats.org/package/2006/content-types": "types",
 	"http://schemas.openxmlformats.org/package/2006/relationships": "rels"
@@ -998,7 +1225,7 @@ function openPackage(bytes, mainType) {
 		signed: names.some((entry) => /^_xmlsignatures\//i.test(entry))
 	};
 }
-// src/pieces.js
+// sources/office/src/pieces.js
 /**
 * Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
 * (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
@@ -1089,7 +1316,7 @@ function splice(source, changes, from = 0, to = source.length) {
 	return parts.join("") + source.slice(at, to);
 }
 var prefixOf = (tag) => tag.includes(":") ? tag.slice(0, tag.indexOf(":") + 1) : "";
-// ../pdf/src/bytes.js
+// sources/pdf/src/bytes.js
 var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var DIGIT = (/* @__PURE__ */ new Uint8Array(128)).fill(255);
 for (let i = 0; i < 64; i++) DIGIT[ALPHABET.charCodeAt(i)] = i;
@@ -1170,10 +1397,21 @@ function sha256(bytes) {
 	for (let at = 0; at < tail.length; at += 64) block(tail, at);
 	return Array.from(h, (part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
-// src/host.js
+// sources/office/src/host.js
 var MAX_UNITS$1 = 4096;
 var file = ({ data }) => data?.encoding === "base64" ? decode(data.bytes_base64) : refuse("invalid_input");
-var runsOf = (unit) => unit.locked ? [{
+var textOf = (markup) => markup.map((token) => token.text ?? token.label).join("");
+var codes = (markup) => JSON.stringify(markup?.map((token) => [
+	token.kind,
+	token.id,
+	token.text ?? token.label
+]));
+/** The codes of a text say more than its runs could. */
+var runsOf = (unit) => unit.markup ? [{
+	start: 0,
+	end: unit.shown.length,
+	kind: "editable"
+}] : unit.locked ? [{
 	start: 0,
 	end: unit.text.length,
 	kind: "protected"
@@ -1195,11 +1433,12 @@ function plugin({ mediaType, read, write }) {
 				sourceSha256: sha256(bytes),
 				units: units.map((unit) => ({
 					id: unit.id,
-					source: unit.text,
+					source: unit.shown ?? unit.text,
 					anchor: {
 						story: unit.id,
 						runs: runsOf(unit)
-					}
+					},
+					...unit.markup && { markup: unit.markup }
 				}))
 			}
 		};
@@ -1210,10 +1449,28 @@ function plugin({ mediaType, read, write }) {
 		const units = new Map(document.units.map((unit) => [unit.id, unit]));
 		const known = new Map(artifact.track.units.map((unit) => [unit.id, unit]));
 		const edits = [], ranges = [];
-		job.translations.forEach(({ id, text }, item) => {
+		job.translations.forEach(({ id, text, markup }, item) => {
 			const unit = units.get(id), stored = known.get(id);
-			if (!unit || stored?.source !== unit.text) refuse("unsupported_version", { item });
-			if (unit.locked && text !== unit.text) refuse("unsupported_input", { item });
+			if (!(unit && stored && (stored.markup ? stored.source === unit.shown && codes(stored.markup) === codes(unit.markup) : stored.source === unit.text))) refuse("unsupported_version", { item });
+			if (markup?.length) {
+				if (!stored.markup) refuse("unsupported_input", { item });
+				if (codes(markup) !== codes(unit.markup)) edits.push({
+					unit,
+					text: textOf(markup),
+					markup,
+					item
+				});
+				ranges.push({
+					id,
+					story: id,
+					run: 0,
+					start: 0,
+					end: textOf(markup).length
+				});
+				return;
+			}
+			if (stored.markup?.some((token) => token.kind === "code" && text.includes(token.label))) refuse("unsupported_input", { item });
+			if (unit.locked && (stored.markup || text !== unit.text)) refuse("unsupported_input", { item });
 			const slices = unit.locked ? [[0, text.length]] : share(unit, text);
 			if (text !== unit.text) edits.push({
 				unit,
@@ -1228,7 +1485,13 @@ function plugin({ mediaType, read, write }) {
 				start,
 				end
 			})).filter(({ start, end }) => end > start);
-			ranges.push(...used.length ? used : [{
+			ranges.push(...stored.markup ? [{
+				id,
+				story: id,
+				run: 0,
+				start: 0,
+				end: text.length
+			}] : used.length ? used : [{
 				id,
 				story: id,
 				run: 0,
@@ -1270,7 +1533,7 @@ function plugin({ mediaType, read, write }) {
 		}
 	};
 }
-// src/xlsx.js
+// sources/office/src/xlsx.js
 var MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 var SPACES = {
 	"http://schemas.openxmlformats.org/spreadsheetml/2006/main": "x",
@@ -1331,15 +1594,25 @@ function collector(source) {
 			if (element.name === "x:r") {
 				style = "";
 				run = element;
-			}
+				Object.assign(run, {
+					format: "",
+					properties: []
+				});
+			} else if (run?.inFormat) run.properties.push(`${element.name === "x:vertAlign" ? attribute(element, "val") : element.name.slice(2)} ${element.raw}`);
+			else if (run && element.name === "x:rPr") run.inFormat = true;
 			return element.name === "x:t" && !aids;
 		},
 		leave(element) {
 			if (element.name === "x:rPh" || element.name === "x:phoneticPr") guides.push(element);
 			if (element.name === "x:rPh") aids--;
 			else if (element.name === "x:r") run = null;
-			else if (element.name === "x:rPr") style = source.slice(element.inner, element.close);
-			else if (element.name === "x:t" && !aids && element.text) pieces.push({
+			else if (element.name === "x:rPr") {
+				style = source.slice(element.inner, element.close).trim();
+				if (run) {
+					run.format = source.slice(element.start, element.end);
+					run.inFormat = false;
+				}
+			} else if (element.name === "x:t" && !aids && element.text) pieces.push({
 				text: plain(element.text),
 				sign: false,
 				style,
@@ -1355,6 +1628,16 @@ function collector(source) {
 		})
 	};
 }
+/** The codes of a cell with words in more than one formatting. */
+var codesIn = (pieces, source) => pieces.every(({ run }) => run) ? codesOf(pieces.map(({ text, style, tag, run }) => ({
+	text,
+	style,
+	tag,
+	properties: run.properties,
+	format: run.format,
+	open: source.slice(run.start, run.inner),
+	close: `</${run.tag}>`
+}))) : void 0;
 /** What the workbook generates or looks up by name: changing the text there would break it. */
 function fixed(archive, sheet) {
 	const areas = [];
@@ -1616,14 +1899,21 @@ function read(bytes) {
 	for (const cell of cells) {
 		const { pieces, guides, body } = cell.index === void 0 ? cell : shared.get(cell.index) ?? refuse();
 		const text = pieces.map((piece) => piece.text).join("");
-		if (/\S/.test(text)) units.push({
+		if (!/\S/.test(text)) continue;
+		const locked = signed || cell.fixed, codes = locked || !body ? void 0 : codesIn(pieces, body.source);
+		units.push({
 			id: cell.id,
 			text,
-			locked: signed || cell.fixed,
+			locked,
 			groups: groupsOf(pieces),
 			guides,
 			cell,
-			body
+			body,
+			...codes && {
+				codes,
+				markup: codes.markup,
+				shown: textOf(codes.markup)
+			}
 		});
 	}
 	return {
@@ -1656,16 +1946,18 @@ function recalculated({ book, calculation, anchor }) {
 function write(document, edits) {
 	const sheets = /* @__PURE__ */ new Map();
 	for (const edit of edits) {
-		const { unit, text, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
-		if (text.length > MAX_CELL) refuse("resource_limit", { item });
+		const { unit, text, markup, item } = edit, { cell, guides, body } = unit, prefix = prefixOf(cell.tag);
+		const words = markup ? markup.map((token) => token.kind === "text" ? token.text : "").join("") : text;
+		if (markup && !words) refuse("unsupported_input", { item });
+		if (words.length > MAX_CELL) refuse("resource_limit", { item });
 		if (!legalText(text.replace(/[\0-\x1F\uFFFE\uFFFF]/g, ""))) refuse("invalid_input", { item });
-		const changes = changesOf(edit, (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`));
+		const inOwn = (next, tag) => render(next, `${prefix}${tag.slice(prefixOf(tag).length)}`), changes = markup ? [] : changesOf(edit, inOwn);
 		for (const { start, end } of guides ?? []) changes.push({
 			start,
 			end,
 			text: ""
 		});
-		const inner = body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join("");
+		const inner = markup ? compose(unit.codes, markup, inOwn) ?? refuse("unsupported_input", { item }) : body ? splice(body.source, changes, body.from, body.to) : changes.map((change) => change.text).join("");
 		for (const [, name] of inner.matchAll(/<\/?([^\s/>]+)/g)) if (prefixOf(name) !== prefix) refuse("unsupported_input", { item });
 		const head = `<${cell.tag}${cell.raw.replace(/(\st\s*=\s*)(?:"[^"]*"|'[^']*')/, "$1\"inlineStr\"")}>`;
 		const known = sheets.get(cell.part) ?? {

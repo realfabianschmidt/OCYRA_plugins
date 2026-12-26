@@ -1,11 +1,12 @@
 // Word: every paragraph of the body, in a table cell or not, is one unit. Only its own characters are
-// ever written. What a paragraph cannot say in plain text (a picture, a note mark, a field or a tracked
-// change between its words) locks it: it is shown and stays as it is.
+// ever written. What plain text cannot say (a formatting, a link, a picture, a note mark or a field between
+// its words) stands in it as a code. A tracked change locks a paragraph: it is shown and stays as it is.
+import { balanced, codesOf, compose } from './codes.js';
 import { openPackage, xmlPart } from './package.js';
 import { changesOf, groupsOf, prefixOf, splice } from './pieces.js';
 import { attribute, escapeText, legalText, scan, toBytes } from './xml.js';
 import { replace } from './zip.js';
-import { plugin } from './host.js';
+import { plugin, textOf } from './host.js';
 import { refuse } from './refusal.js';
 
 const MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -34,6 +35,16 @@ const CHARACTERS = { 'w:tab': '\t', 'w:br': '\n', 'w:cr': '\n', 'w:noBreakHyphen
 const SILENT = set('lang noProof rPrChange');
 const off = (value) => value === '0' || value === 'false' || value === 'off';
 
+/** What a thing between the words is called. */
+const THINGS = { 'w:commentRangeStart': 'comment', 'w:commentRangeEnd': '/comment', 'w:bookmarkStart': 'bookmark', 'w:bookmarkEnd': '/bookmark',
+  'w:drawing': 'image', 'w:pict': 'image', 'w:object': 'object', 'w:footnoteReference': 'footnote', 'w:endnoteReference': 'endnote', 'w:sym': 'symbol',
+  'w:commentReference': 'comment/', 'w:br': 'break' };
+/** Containers a paragraph is not written anew with. */
+const FIRM = set('smartTag customXml dir bdo sdt ins moveTo del moveFrom');
+
+/** A field whose words are the document's own: a code would hide them. */
+const LINKS = /(?:^|\s)HYPERLINK\b/i;
+
 function paragraph(id, all, locked) {
   // Where nothing lies between a beginning and an end, as Word marks the last edit, nothing is parted.
   const pieces = [];
@@ -59,10 +70,38 @@ function paragraph(id, all, locked) {
   return { id, text, locked, names, groups: groupsOf(words) };
 }
 
+/** What the reader noted down in a paragraph, as text the codes can be made of. */
+function flowOf(source, notes) {
+  const sideOf = ({ name, raw, scope }) => {
+    const key = Object.hasOwn(RANGES, name) && `${name.replace(/(?:Start|End)$/, '')} ${attribute({ raw, scope }, 'w:id')}`;
+    return key ? { key, [RANGES[name] > 0 ? 'opens' : 'closes']: key } : {};
+  };
+  const whole = ({ element, run }) => {
+    const raw = source.slice(element.start, element.end);
+    return run ? `${source.slice(run.element.start, run.element.inner)}${run.format}${raw}</${run.element.tag}>` : raw;
+  };
+  return notes.map((note) => {
+    if (note.text !== undefined) return { text: note.text, style: note.run.style, properties: note.run.properties, format: note.run.format, tag: note.tag,
+      open: source.slice(note.run.element.start, note.run.element.inner), close: `</${note.run.element.tag}>` };
+    if (note.link) return { link: source.slice(note.link.start, note.link.inner) };
+    if (note.shut) return { shut: source.slice(note.shut.close, note.shut.end), whole: source.slice(note.shut.start, note.shut.end) };
+    if (note.field) return { parts: note.field.map(whole), label: 'field', torn: !balanced(note.field.map(({ element }) => sideOf(element))) };
+    const { name } = note.element;
+    return { parts: [whole(note)], label: note.hidden ? 'hidden' : THINGS[name] ?? 'object', ...sideOf(note.element),
+      ...(name === 'w:commentReference' && { signs: `w:commentRange ${attribute(note.element, 'w:id')}` }), ...(name === 'w:bookmarkStart' && { name: attribute(note.element, 'w:name') }) };
+  });
+}
+
 function read(bytes) {
   const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
   const source = xmlPart(archive, name), units = [];
   let count = 0, open = null, run = null, fields = 0, instructions = '';
+  /** Notes what stands next in the paragraph. All of a field is one thing. */
+  const note = (what) => {
+    // A range or a link hidden in a field cannot be told from outside.
+    if (open.mute) { if (what.link || Object.hasOwn(RANGES, what.element?.name ?? '')) open.firm = true; return; }
+    if (open.field) { if (what.element) open.field.push(what); else open.firm = true; } else open.notes.push(what);
+  };
   const object = (element) => { const piece = { object: true }; element.object = piece; open.pieces.push(piece); return 'object'; };
 
   /** What an element is, seen from its parent. */
@@ -73,23 +112,33 @@ function read(bytes) {
       case 'document': return kind === 'w:body' ? 'blocks' : 'skip';
       case 'blocks':
         if (kind === 'w:p') {
-          open = { id: `p${++count}`, pieces: [], locked: signed || parent.bound || fields > 0 };
+          open = { id: `p${++count}`, element, pieces: [], notes: [], locked: signed || parent.bound || fields > 0 };
+          open.firm = open.locked;
           return 'paragraph';
         }
         if (kind === 'w:sdtPr') return 'control';
         return BLOCKS.has(kind) ? 'blocks' : 'skip';
       case 'control':
         // Word fills a bound control again from its own data, over any translation.
-        if (kind.endsWith(':dataBinding')) { if (open) open.locked = true; else element.control.bound = true; }
+        if (kind.endsWith(':dataBinding')) { if (open) open.locked = open.firm = true; else element.control.bound = true; }
         return 'control';
       case 'paragraph':
-        if (kind === 'w:r') { run = { style: '', hidden: false, silent: [] }; return 'run'; }
-        if (kind === 'w:pPr') return 'format';
+        if (kind === 'w:r') { run = { element, style: '', format: '', properties: [], hidden: false, silent: [] }; return 'run'; }
+        if (kind === 'w:pPr') { open.head = element; return 'format'; }
         if (kind === 'w:sdtPr') return 'control';
-        if (kind === 'w:fldSimple') instructions += ` ${attribute(element, 'w:instr') ?? ''} `;
+        if (FIRM.has(kind)) open.firm = true;
+        if (kind === 'w:hyperlink') { if (element.within) open.firm = true; note({ link: element }); }
+        if (kind === 'w:fldSimple') {
+          const command = attribute(element, 'w:instr') ?? '';
+          instructions += ` ${command} `;
+          if (LINKS.test(command)) open.firm = true;
+          note({ field: [{ element }] });
+          open.mute ??= element;
+        }
         if (kind === 'w:fldSimple' || TRACKED.has(kind)) { open.locked = true; return 'paragraph'; }
         if (GONE.has(kind)) { open.locked = true; return 'skip'; }
         if (INLINE.has(kind)) return 'paragraph';
+        if (kind !== 'w:proofErr') note({ element });
         if (Object.hasOwn(RANGES, kind)) {
           const key = attribute(element, 'w:id');
           open.pieces.push({ range: RANGES[kind], ...(kind === 'w:bookmarkStart' && { name: attribute(element, 'w:name') ?? '', closing: key }),
@@ -99,27 +148,42 @@ function read(bytes) {
         return NEUTRAL.has(kind) ? 'skip' : object(element);
       case 'format':
         // A paragraph whose end is deleted belongs to the next one.
-        if (GONE.has(kind)) open.locked = true;
+        if (GONE.has(kind)) open.locked = open.firm = true;
         return 'format';
       case 'style':
         // Only what holds now: a tracked change repeats the old formatting inside it.
         if (kind === 'w:vanish' && !off(attribute(element, 'w:val'))) run.hidden = true;
+        // Two runs may not share one tracked change, and words that move would.
+        if (kind === 'w:rPrChange') open.firm = true;
         if (SILENT.has(kind)) run.silent.push(element);
+        else run.properties.push(`${kind === 'w:vertAlign' ? attribute(element, 'w:val') : kind.slice(2)} ${element.raw}`);
         return 'skip';
       case 'run': {
         if (kind === 'w:rPr') return 'style';
         if (kind === 'w:t') return 'text';
-        if (kind === 'w:instrText') return 'instruction';
+        if (kind === 'w:instrText') { note({ element, run }); return 'instruction'; }
         if (kind === 'w:fldChar') {
           const step = attribute(element, 'w:fldCharType');
-          if (step === 'begin') fields++;
-          else if (step === 'end') { if (--fields < 0) refuse(); }
+          if (step === 'begin') { if (!fields++ && !open.mute) { open.field = []; open.command = ''; open.fieldIn = element.within; } }
+          note({ element, run });
+          if (step === 'end') {
+            if (--fields < 0) refuse();
+            // A field that began in another paragraph, or outside the link it ends in.
+            if (!fields && !open.mute) {
+              if (!open.field || LINKS.test(open.command) || open.fieldIn !== element.within) open.firm = true;
+              else open.notes.push({ field: open.field });
+              open.field = null;
+            }
+          }
           open.locked = true;
           return 'skip';
         }
-        if (NEUTRAL.has(kind)) return 'skip';
         const breaks = kind === 'w:br' ? attribute(element, 'w:type') ?? 'textWrapping' : 'textWrapping';
-        return Object.hasOwn(CHARACTERS, kind) && breaks === 'textWrapping' ? 'sign' : object(element);
+        // A break that also clears a picture is more than a character.
+        const clears = kind === 'w:br' && attribute(element, 'w:clear') !== undefined;
+        if (Object.hasOwn(CHARACTERS, kind) && breaks === 'textWrapping' && !clears) return 'sign';
+        if (kind !== 'w:lastRenderedPageBreak') note({ element, run });
+        return NEUTRAL.has(kind) ? 'skip' : object(element);
       }
       case 'object':
         element.object = parent.object;
@@ -130,6 +194,8 @@ function read(bytes) {
     }
   };
   const add = (element, text, sign) => {
+    if (run.hidden || open.field) note({ element, run, hidden: run.hidden });
+    else if (text) note({ text, run, tag: element.tag });
     if (!run.hidden) open.pieces.push({ text, sign, style: run.style, hold: element.hold, start: element.start, end: element.end, tag: element.tag });
   };
   scan(source, SPACES, {
@@ -137,6 +203,7 @@ function read(bytes) {
       element.control = parent?.name === 'w:sdt' ? parent : parent?.control;
       element.hold = HOLDS.has(element.name) ? element.start : parent?.hold;
       element.bound = parent?.bound;
+      element.within = parent?.name === 'w:hyperlink' ? parent : parent?.within;
       element.role = place(element, parent);
       element.text = '';
       return element.role === 'text' || element.role === 'instruction';
@@ -146,15 +213,22 @@ function read(bytes) {
       const { role } = element;
       if (role === 'style') {
         const silent = run.silent.map(({ start, end }) => ({ start, end, text: '' }));
+        run.format = source.slice(element.start, element.end);
         run.style = splice(source, silent, element.inner, element.close).replace(/\s(?:[^\s/>:=]+:)?hint="[^"]*"/g, '');
       } else if (role === 'instruction') {
         instructions += element.text;
+        open.command += element.text;
       } else if (role === 'text') {
         const kept = attribute(element, 'xml:space') === 'preserve' ? element.text : element.text.replace(/^[ \t\n]+|[ \t\n]+$/g, '');
         add(element, kept.replace(/[\t\n\r]/g, ' '), false);
       } else if (role === 'sign') add(element, CHARACTERS[element.name], true);
+      else if (role === 'paragraph' && element.name === 'w:hyperlink') note({ shut: element });
+      else if (role === 'paragraph' && element === open.mute) open.mute = undefined;
       else if (role === 'paragraph' && element.name === 'w:p') {
-        const unit = paragraph(open.id, open.pieces, open.locked);
+        const unit = paragraph(open.id, open.pieces, open.locked), { head } = open;
+        const flow = unit && !open.firm && !open.field ? flowOf(source, open.notes) : undefined;
+        const codes = flow && !flow.some((event) => event.torn) ? codesOf(flow) : undefined;
+        if (codes) Object.assign(unit, { codes: { ...codes, start: head?.end ?? element.inner, end: element.close }, markup: codes.markup, shown: textOf(codes.markup) });
         if (unit) units.push(unit);
         open = null;
       }
@@ -178,7 +252,9 @@ function render(text, tag) {
 function write({ archive, name, source }, edits) {
   const changes = edits.flatMap((edit) => {
     if (!legalText(edit.text)) refuse('invalid_input', { item: edit.item });
-    return changesOf(edit, render);
+    if (!edit.markup) return changesOf(edit, render);
+    const { codes } = edit.unit, text = compose(codes, edit.markup, render);
+    return [{ start: codes.start, end: codes.end, text: text ?? refuse('unsupported_input', { item: edit.item }) }];
   });
   return replace(archive, new Map([[name, toBytes(splice(source, changes))]]));
 }

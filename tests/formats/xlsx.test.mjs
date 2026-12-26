@@ -83,7 +83,16 @@ test('formatted words of a shared text keep their formatting', async () => {
   const shared = `<si>${run('Read the ')}${run('manual', true)}${run(' first')}<rPh sb="0" eb="1"><t>aid</t></rPh></si><si><t>x</t></si>`;
   const bytes = book([['', data('<c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c>')]], { shared });
   const [unit] = (await track(bytes)).units;
-  assert.deepEqual([unit.source, unit.anchor.runs.length], ['Read the manual first', 3]);
+  assert.deepEqual([unit.source, unit.anchor.runs.length], ['Read the <b>manual</b> first', 1]);
+  const [start, end] = unit.markup.filter((token) => token.kind === 'code'), text = (value) => ({ kind: 'text', text: value });
+  const place = async (markup) => write(bytes, await track(bytes), [{ id: 's1.A1', text: markup.map((token) => token.text ?? token.label).join(''), markup }]);
+  const placed = await place([start, text('Handbuch'), end, text(' zuerst\r\nlesen')]);
+  assert.ok(part(Buffer.from(placed.artifact.file.data.bytes_base64, 'base64'), 'xl/worksheets/sheet0.xml')
+    .includes(`<is>${run('Handbuch', true)}${run(' zuerst_x000D_\nlesen')}</is>`));
+  assert.deepEqual((await place([start, text('Handbuch')])).error, { code: 'unsupported_input', location: { item: 0 } });
+  assert.deepEqual((await place([start, end])).error, { code: 'unsupported_input', location: { item: 0 } });
+  // The same words without their codes keep the formatting they have.
+  assert.deepEqual(await written(bytes, { 's1.A1': 'Read the manual first' }), bytes);
   const output = await written(bytes, { 's1.A1': 'Read the guide first' });
   assert.ok(part(output, 'xl/worksheets/sheet0.xml').includes(`<is>${run('Read the ')}${run('guide', true)}${run(' first')}</is>`));
   // A run without a text is no run, and how the old text is read aloud goes with it.
