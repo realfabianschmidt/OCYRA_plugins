@@ -1,0 +1,11 @@
+[package]
+name = "gridcraft-pdf"
+version = "0.20.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+harfrust = "=0.12.0"
+krilla = { version = "0.8.2", default-features = false, features = ["raster-images"] }
+skrifa = "0.44"
+unicode-bidi = "0.3.18"

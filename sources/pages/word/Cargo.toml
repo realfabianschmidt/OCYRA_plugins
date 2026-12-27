@@ -1,0 +1,29 @@
+[package]
+name = "word-pages"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+drawer = { path = "../drawer" }
+quick-xml = "0.41"
+zip = { version = "3", default-features = false, features = ["deflate"] }
+wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "9c811271f7a47a7bc1e164beb18f8eac429add2e" }
+wordcraft-docx = { git = "https://github.com/storytold/wordcraft", rev = "9c811271f7a47a7bc1e164beb18f8eac429add2e" }
+wordcraft-fonts = { git = "https://github.com/storytold/wordcraft", rev = "9c811271f7a47a7bc1e164beb18f8eac429add2e" }
+wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "9c811271f7a47a7bc1e164beb18f8eac429add2e" }
+wordcraft-pdf = { git = "https://github.com/storytold/wordcraft", rev = "9c811271f7a47a7bc1e164beb18f8eac429add2e" }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# WordCraft's own versions of these; a dependency's patches do not apply by themselves.
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }

@@ -10,6 +10,10 @@ The PDF package is built from sources/pdf: run npm ci --ignore-scripts and npm r
 plugins/format/pdf/handler.js. npm run check says whether the committed script is the built one. It contains
 PDF.js, pdf-lib and fontkit, listed with their licences in plugins/format/pdf/NOTICES.txt.
 The Word and Excel packages are built the same way from sources/office and contain fflate for the archive.
+Both also hold pages.wasm, which draws a document as pages for the preview, inside the app and without any other program.
+It is built from sources/pages with node build.mjs (Rust, see rust-toolchain.toml there), which also writes the licence
+list into NOTICES.txt; commit both. Word is read and laid out by parts of WordCraft, Excel by parts of GridCraft, each
+at a fixed commit. The protocol is in the app's docs/spec/PLUGIN_API.md, "Page drawer".
 plugins/audit/foundation-adapter is a synthetic text adapter: it joins repeated spaces and questions repeated
 marks, and makes no accessibility or standards claim.
 Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.

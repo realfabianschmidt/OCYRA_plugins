@@ -1,0 +1,33 @@
+[package]
+name = "excel-pages"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+drawer = { path = "../drawer" }
+gridcraft-core = { git = "https://github.com/storytold/gridcraft", rev = "e21e9d49cb418aff697e7ca6f5ea354aacbf5816" }
+gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "e21e9d49cb418aff697e7ca6f5ea354aacbf5816" }
+gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "e21e9d49cb418aff697e7ca6f5ea354aacbf5816" }
+gridcraft-pdf = { path = "pdf" }
+js-sys = { path = "clock" }
+gridcraft-xlsx = { git = "https://github.com/storytold/gridcraft", rev = "e21e9d49cb418aff697e7ca6f5ea354aacbf5816" }
+zip = { version = "9.8.2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+opt-level = 2
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# GridCraft prints with the fourteen fonts every PDF reader has. This crate takes its writer's
+# place and sets every text in the fonts the app hands over.
+[patch."https://github.com/storytold/gridcraft"]
+gridcraft-pdf = { path = "pdf" }
+
+[patch.crates-io]
+js-sys = { path = "clock" }
