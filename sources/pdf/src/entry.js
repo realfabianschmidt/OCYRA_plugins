@@ -24,6 +24,11 @@ async function importFile(request) {
   } };
 }
 
+// A cover stays in the place the project knows, which an earlier version of this package may have
+// measured a little smaller. The app allows one point around it.
+const within = ([x0, y0, x1, y1], { x, y, width, height }) => [Math.max(x0, x / 100 - 0.9), Math.max(y0, y / 100 - 0.9),
+  Math.min(x1, (x + width) / 100 + 0.9), Math.min(y1, (y + height) / 100 + 0.9)];
+
 async function exportFile({ artifact, write }) {
   if (artifact?.target !== 'document-paged' || !write) throw new Refusal('invalid_input');
   const bytes = file(write.original), doc = await open(bytes);
@@ -36,7 +41,11 @@ async function exportFile({ artifact, write }) {
     if (!unit || stored?.source !== unit.text) throw new Refusal('unsupported_version', { item });
     if (unit.editable) {
       if (font === undefined) throw new Refusal('invalid_input', { item });
-      if (text !== unit.text) jobs.push({ unit, text, font });
+      if (text !== unit.text) {
+        const { regions } = stored.anchor;
+        const covers = unit.covers.map((cover, i) => (regions[i] ? within(cover, regions[i]) : cover));
+        jobs.push({ unit: { ...unit, covers }, text, font });
+      }
     } else if (text !== unit.text) throw new Refusal('unsupported_input', { item });
     ranges.push({ id, story: id, run: 0, start: 0, end: text.length });
   });

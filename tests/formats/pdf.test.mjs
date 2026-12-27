@@ -152,3 +152,33 @@ test('a text the font does not cover is still written, and inks stay inks', asyn
   }).find((part) => /\/Overlay/.test(part));
   assert.match(drawn, /0\.9 0\.5 0\.1 0 k[\s\S]*0 0 0 1 k/);
 });
+
+// Fonts for East Asian text name little room below the line; the letters go deeper than that.
+test('letters below the line are covered, and a rule below them stays', async () => {
+  const shallow = (bytes) => Buffer.from(bytes.toString('latin1').replace('/BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '/BaseFont /Shallow /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 122 /Widths [' + Array(91).fill(500).join(' ')
+    + '] /FontDescriptor << /Type /FontDescriptor /FontName /Shallow /Flags 32 /FontBBox [0 -250 1000 900] /ItalicAngle 0'
+    + ' /Ascent 880 /Descent -120 /CapHeight 733 /StemV 95 >> >>'), 'latin1');
+  const below = async (text, before = '', change = (track) => track) => {
+    const bytes = shallow(page([[40, 500, 20, text]], { before })), source = change((await load(bytes)).artifact.track);
+    const [unit] = source.units, [region] = unit.anchor.regions;
+    const { artifact } = await write(bytes, source, [{ id: unit.id, font: 0, text: 'Neu' }]);
+    const output = Buffer.from(artifact.file.data.bytes_base64, 'base64'), all = output.toString('latin1');
+    const drawn = [...all.matchAll(/\/Length (\d+)[^>]*>>\s*stream\r?\n/g)].map((found) => {
+      const start = found.index + found[0].length;
+      try { return inflateSync(output.subarray(start, start + Number(found[1]))).toString('latin1'); } catch { return ''; }
+    }).find((part) => /\/Overlay/.test(part));
+    const lowest = Math.min(...[...drawn.matchAll(/[\d.]+ ([\d.]+) [ml]\b/g)].map((found) => Number(found[1])));
+    return { cover: 500 - lowest, region: (region.y + region.height) / 100 - 100 };
+  };
+  const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 0.05, `${value} is not ${wanted}`);
+  const deep = await below('Language');
+  near(deep.cover, 6.2);
+  near(deep.region, 6.2);
+  // A text without such letters is covered as before.
+  near((await below('Harbour')).cover, 3.6);
+  // The line of a table cell is not painted over.
+  near((await below('Language', '0.5 w 30 495 m 300 495 l S\n')).cover, 3.6);
+  // A place an earlier version measured holds the cover.
+  near((await below('Language', '', (track) => { track.units[0].anchor.regions[0].height -= 260; return track; })).cover, 4.5);
+});

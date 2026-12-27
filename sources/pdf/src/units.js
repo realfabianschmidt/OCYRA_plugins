@@ -159,19 +159,25 @@ function neighbours(all) {
   };
 }
 const ACCENTED = /\p{Lu}\p{M}/u;
+// Letters, signs and marks that reach below the line, in a decomposed text.
+const DEEP = /[gjpqyQJ\u00DF,;()[\]{}|_@$\u00A7\u00B5\u00FE\u014B\u0316-\u0333\u03B2\u03B3\u03B6\u03B7\u03BC\u03BE\u03C1-\u03C2\u03C6-\u03C8\u0414\u0426\u0429\u0434\u0440\u0443\u0444\u0446\u0449\u0452\u0458\u045F]/u;
 
 // The place of each line: `cover` hides the old text and nothing else, `region` is where the new
 // one may stand. Both are null for a line that shares its place with a text of another unit.
-function place(line, right, foreign) {
+function place(line, right, foreign, crossed) {
   const rim = 0.06 * line.size, bottom = line.v + line.descent + rim;
   const own = [line.u - rim, line.v - line.ascent - rim, line.end + rim, bottom];
   if (foreign.some((box) => touches(box, own))) return null;
   // Accented capitals rise above most fonts' own idea of their height.
   const high = Math.min(own[1], line.v - 0.98 * line.size);
   const tall = foreign.some((box) => touches(box, [own[0], high, own[2], bottom])) ? own[1] : high;
-  const beside = foreign.filter((box) => box[0] >= line.end && box[1] < bottom && box[3] > tall).map((box) => box[0]);
-  return { cover: [own[0], ACCENTED.test(line.text.normalize('NFD')) ? tall : own[1], own[2], bottom],
-    region: [own[0], tall, Math.max(own[2], Math.min(right + rim, ...beside.map((u) => u - 0.25 * line.size))), bottom] };
+  // Fonts for East Asian text often name less room below the line than their Latin letters take.
+  const deep = Math.max(bottom, line.v + 0.25 * line.size + rim), below = [own[0], bottom, own[2], deep];
+  const low = deep === bottom || foreign.some((box) => touches(box, below)) || crossed(below) ? bottom : deep;
+  const letters = line.text.normalize('NFD');
+  const beside = foreign.filter((box) => box[0] >= line.end && box[1] < low && box[3] > tall).map((box) => box[0]);
+  return { cover: [own[0], ACCENTED.test(letters) ? tall : own[1], own[2], DEEP.test(letters) ? low : bottom],
+    region: [own[0], tall, Math.max(own[2], Math.min(right + rim, ...beside.map((u) => u - 0.25 * line.size))), low] };
 }
 
 // Text drawn row by row across two columns: the line above is then not the last one.
@@ -203,7 +209,13 @@ export function pageUnits(page, content, base, sheet, drawn, readOnly) {
     const [first] = unit, right = Math.max(...unit.map((line) => line.end));
     const foreign = near(unit);
     const sheetArea = ([u0, v0, u1, v1]) => box([[u0, v0], [u1, v1]].map((point) => back(first.angle, point)));
-    const places = unit.map((line) => place(line, right, foreign));
+    // Something drawn just below a line, such as the rule of a cell, is never covered.
+    const crossed = (area) => drawn.surfaces.some((surface) => {
+      const inner = sheetArea(area);
+      if (!touches(surface.area, inner)) return false;
+      return (surface.lines ? meets(surface.lines, inner, surface.evenOdd) : 'part') === 'part';
+    });
+    const places = unit.map((line) => place(line, right, foreign, crossed));
     const look = unit.every((line) => line.look?.plain) && first.look;
     const own = (line) => [line.u, line.v - line.ascent, line.end, line.v + line.descent];
     const covers = unit.map((line, i) => sheetArea(places[i]?.cover ?? own(line)));
