@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, createPrivateKey, sign } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { zip } from './zip.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = ['subrip', 'webvtt', 'ass', 'sbv', 'sami', 'microdvd', 'xliff', 'csv', 'i18n-json', 'tmx', 'glossary-csv', 'pdf', 'docx', 'xlsx']
   .map((name) => `plugins/format/${name}`).concat('plugins/translation/deepl', 'plugins/speech/voxtral', 'plugins/audit/foundation-policy', 'plugins/audit/foundation-adapter');
+/** Every package but the synthetic fixtures of the app's own tests. */
+export const PUBLISHED = PACKAGES.filter((path) => !path.includes('/foundation-'));
 const DOMAIN = Buffer.from('catalog-signature-v1\0');
 export const DEVELOPMENT_KEY = 'ed25519:d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -42,7 +44,7 @@ function instant(value) {
   return millis;
 }
 
-export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel = 'internal', source = 'first-party' }) {
+export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel = 'internal', source = 'first-party', packages = PACKAGES, key = null }) {
   if (!output || !['stable', 'beta', 'internal'].includes(channel) || !token(source)) throw new Error('build identity');
   if (!Number.isSafeInteger(sequence) || sequence < 1) throw new Error('sequence');
   const issued = instant(issuedAt), expires = instant(expiresAt);
@@ -53,9 +55,9 @@ export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel 
   const out = resolve(output);
   mkdirSync(out);
   mkdirSync(join(out, 'archives'));
-  if (git(['status', '--porcelain', '--untracked-files=all', '--', ...PACKAGES]).length) throw new Error('commit package changes before building');
+  if (git(['status', '--porcelain', '--untracked-files=all', '--', ...packages]).length) throw new Error('commit package changes before building');
   const sourceCommit = git(['rev-parse', 'HEAD']).toString('ascii').trim();
-  const records = PACKAGES.map((relative) => {
+  const records = packages.map((relative) => {
     const files = packageFiles(relative);
     const manifestFile = files.find((file) => file.path === 'manifest.json');
     if (!manifestFile || manifestFile.bytes.length > 65536) throw new Error('manifest');
@@ -74,13 +76,13 @@ export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel 
   if (bytes.length > 8 * 1024 * 1024) throw new Error('catalog size');
   // RFC 8032 test 1 PUBLIC seed, development fixtures only. Never an operational signer.
   const seed = '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60';
-  const key = createPrivateKey({ key: Buffer.from('302e020100300506032b657004220420' + seed, 'hex'), format: 'der', type: 'pkcs8' });
-  const signature = sign(null, Buffer.concat([DOMAIN, bytes]), key);
+  const signer = key ?? createPrivateKey({ key: Buffer.from('302e020100300506032b657004220420' + seed, 'hex'), format: 'der', type: 'pkcs8' });
+  const signature = sign(null, Buffer.concat([DOMAIN, bytes]), signer);
   const directory = join(out, 'catalog', channel);
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'catalog.json'), bytes, { flag: 'wx' });
   writeFileSync(join(directory, 'catalog.json.sig'), signature, { flag: 'wx' });
-  return { sourceCommit, catalogSha256: sha(bytes), publisherKey: DEVELOPMENT_KEY, channel, archiveCount: records.length };
+  return { sourceCommit, catalogSha256: sha(bytes), publisherKey: 'ed25519:' + createPublicKey(signer).export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'), channel, archiveCount: records.length };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -4,3 +4,4 @@
 *.otf binary
 *.docx binary
 *.xlsx binary
+catalog/** -text

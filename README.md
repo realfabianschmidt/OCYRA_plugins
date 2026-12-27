@@ -33,3 +33,17 @@ requires an unused output path, and returns the source commit/catalog digest. Ch
 fixture times and sequence; no current date, timestamped filename or live fetch affects bytes.
 The built-in signing seed is PUBLIC RFC test data, never an operational publisher identity;
 release admission refuses it. No catalog URL is changed or artifact automatically published.
+
+## The test channel
+
+The app installs from `catalog/internal`, signed with a test key. This is not a release: before release 1 a final key and
+the stable channel take its place, and the two never share a key.
+
+~~~sh
+node tools/create-key.mjs <new file outside any repository>      # once; prints the public key for the app
+node tools/publish-catalog.mjs <that key file>                   # after every package change, and before 90 days pass
+~~~
+
+Commit package changes first, then commit and push what the second command wrote. Raise a package's version with every change.
+The secret key file never enters a repository, a log or a build. Without it no further catalog can be signed for this channel.
+The synthetic foundation packages are left out.
