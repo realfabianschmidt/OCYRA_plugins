@@ -44,7 +44,7 @@ function answer(work) {
 // codes travel as `<x1/>`.
 const BASE = 'http://127.0.0.1:11434';
 const FORMALITY = ['default', 'formal', 'informal'];
-const CONTEXT_TOKENS = 8192;
+const CONTEXTS = [8192, 16384, 32768];
 const MAX_PROMPT_CHARS = 6000;
 const MAX_UNIT_CHARS = 12000;
 const MAX_TERMS = 60;
@@ -83,7 +83,8 @@ function checkRequest(request) {
   });
 }
 
-const PLACEHOLDER = /\{[^{}\s]{1,64}\}|%(?:\d+\$)?[sd@]/g;
+// A text that already holds something like `<x1/>` keeps it the same way.
+const PLACEHOLDER = /\{[^{}\s]{1,64}\}|%(?:\d+\$)?[sd@](?![a-z])|<\/?x\d+\s*\/?>/gi;
 function encode(markup) {
   const codes = [];
   const mark = (token) => `<x${codes.push(token)}/>`;
@@ -102,7 +103,7 @@ function decode(text, codes) {
     if (last?.kind === 'text') last.text += part;
     else markup.push({ kind: 'text', text: part });
   };
-  for (const match of text.matchAll(/<\/?x(\d+)\s*\/?>/g)) {
+  for (const match of text.matchAll(/<\/?x(\d+)\s*\/?>/gi)) {
     add(text.slice(at, match.index));
     at = match.index + match[0].length;
     const index = Number(match[1]) - 1;
@@ -144,7 +145,7 @@ function messages(request, items, terms) {
     ...(lines.length ? ['Required terminology (inflect where the grammar needs it):', ...lines] : []),
   ];
   const notes = items.flatMap((item, index) => [
-    ...(item.context ? [`- ${index + 1}: ${item.context.slice(0, 500)}`] : []),
+    ...(item.context ? [`- ${index + 1}: ${JSON.stringify(item.context.slice(0, 500))}`] : []),
     ...(item.maxLength ? [`- ${index + 1}: at most ${item.maxLength} characters`] : []),
   ]);
   if (notes.length) system.push('Notes on single texts, not to be translated:', ...notes);
@@ -174,19 +175,34 @@ async function modelFor(request, host) {
   return [...usable].sort((a, b) => rank(a) - rank(b))[0] ?? reject('provider_rejected');
 }
 
+// Ollama cuts a prompt that does not fit without a word, so the room is estimated high: 0.4 tokens for
+// a Latin character, 1.5 for others, and the answer up to twice its text.
+function tokens(text) {
+  const others = (text.match(/[^\u0000-\u02ff]/g) ?? []).length;
+  return (text.length - others) * 0.4 + others * 1.5;
+}
+function contextFor(prompt, items) {
+  const need = tokens(prompt.map((message) => message.content).join('\n')) + 256
+    + 2 * tokens(items.map((item) => item.text).join('\n')) + items.length * 8;
+  return CONTEXTS.find((size) => need <= size) ?? reject('unsupported_input', { item: items[0].number });
+}
+
 async function ask(request, host, model, items, terms) {
+  const prompt = messages(request, items, terms);
+  const context = contextFor(prompt, items);
   const keys = items.map((_, index) => String(index + 1));
   const response = await send(host, {
     url: `${BASE}/api/chat`, method: 'POST',
     body: JSON.stringify({
-      model, stream: false, think: false, messages: messages(request, items, terms),
+      model, stream: false, think: false, messages: prompt,
       format: { type: 'object', properties: Object.fromEntries(keys.map((key) => [key, { type: 'string' }])),
         required: keys, additionalProperties: false },
-      options: { temperature: 0, num_ctx: CONTEXT_TOKENS, num_predict: CONTEXT_TOKENS / 2 },
+      options: { temperature: 0, num_ctx: context, num_predict: context / 2 },
     }),
   });
   if (response.status !== 200) reject(statusCode(response.status));
-  const said = parseBody(parseBody(response.body)?.message?.content ?? '');
+  const body = parseBody(response.body);
+  const said = body?.done_reason === 'length' ? null : parseBody(body?.message?.content ?? '');
   // An answer that was cut off is no JSON; the caller asks for the texts one by one.
   return keys.map((key) => (isObject(said) && filled(said[key]) ? said[key] : null));
 }

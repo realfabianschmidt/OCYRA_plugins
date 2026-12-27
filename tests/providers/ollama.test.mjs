@@ -25,7 +25,7 @@ test('texts go to this computer only, one key each, with terms, notes and form o
   assert.deepEqual([body.model, body.stream, body.think, body.format.required], ['qwen2.5:7b', false, false, ['1', '2']]);
   assert.deepEqual(JSON.parse(body.messages[1].content), { 1: 'Open the account', 2: ' File\n' });
   const system = body.messages[0].content;
-  for (const part of ['English (en-US) to German (de)', '"account" must be "Konto", never "Account"', '- 2: A menu',
+  for (const part of ['English (en-US) to German (de)', '"account" must be "Konto", never "Account"', '- 2: "A menu"',
     '- 2: at most 12 characters', 'informally']) assert.ok(system.includes(part), part);
   assert.ok(!system.includes('harbour') && !system.includes('<x1/>'));
 });
@@ -63,6 +63,25 @@ test('codes and placeholders come back whole, after a second try alone, and neve
   const fake = host([installed('qwen3'), said('<x1/> Artikel'), said('<x1/> Artikel, <x2/>')]);
   const count = await run(ask([{ id: 'a', source: '{count} items, %s' }]), fake);
   assert.deepEqual(count.artifact.targets, [{ unitId: 'a', text: '{count} Artikel, %s' }]);
+});
+
+test('what looks like a mark in the text stays, and a percent sign before a word is no placeholder', async () => {
+  const fake = host([installed('qwen3'), said('Gib <x1/> ein', '100 %discount')]);
+  const result = await run(ask([{ id: 'a', source: 'Type <x7/>' }, { id: 'b', source: '100 %discount' }]), fake);
+  assert.deepEqual(result.artifact.targets.map((target) => target.text), ['Gib <x7/> ein', '100 %discount']);
+  assert.deepEqual(JSON.parse(bodies(fake)[0].messages[1].content), { 1: 'Type <x1/>', 2: '100 %discount' });
+});
+
+test('the context grows with the text, so nothing is cut unseen', async () => {
+  const size = async (source) => {
+    const fake = host([installed('qwen3'), said('x')]);
+    const result = await run(ask([{ id: 'a', source }]), fake);
+    return result.status === 'ok' ? bodies(fake)[0].options.num_ctx : result.error;
+  };
+  assert.deepEqual([await size('a'), await size('a'.repeat(12000)), await size('語'.repeat(6000))], [8192, 16384, 32768]);
+  assert.deepEqual(await size('語'.repeat(12000)), { code: 'unsupported_input', location: { item: 1 } });
+  const cut = { status: 200, body: { done_reason: 'length', message: { content: '{"1": "half"}' } } };
+  assert.deepEqual(await run(ask(plain), host([installed('qwen3'), cut, cut])), failure('provider_rejected', 1));
 });
 
 test('long texts are split over requests and one that is too long is refused before any call', async () => {

@@ -20,7 +20,7 @@
     }
   ],
   "limits": {
-    "maxBatchItems": 20,
+    "maxBatchItems": 10,
     "maxInputBytes": 8388608,
     "maxOutputBytes": 8388608,
     "timeoutMs": 600000,
