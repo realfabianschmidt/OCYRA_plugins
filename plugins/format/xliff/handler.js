@@ -114,6 +114,8 @@ const WRITE_12 = { new: 'new', translated: 'translated', reviewed: 'signed-off',
 const WRITE_2 = { new: 'initial', translated: 'translated', reviewed: 'reviewed', final: 'final', rejected: 'translated' };
 const CONTAINERS_12 = new Set(['g', 'mrk']);
 const CONTAINERS_2 = new Set(['pc', 'mrk']);
+// Elements that hold other elements and no text of their own.
+const FRAMES = new Set(['xliff', 'file', 'body', 'group', 'trans-unit', 'unit', 'segment', 'notes']);
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const NAME = '[^\\s/>=<"\'&!?]+';
@@ -125,21 +127,25 @@ const legal = (point) => point === 9 || point === 10 || point === 13 || (point >
 
 // A strict, small XML reader: one root, matching tags, known entities, no DOCTYPE (so no entity expansion).
 function parseXml(source) {
-  let at = 0, lineAt = 0, line = 1;
+  let at = 0, lineAt = 0, breakAt = -1, line = 1;
   const where = (offset) => { // offsets only grow while parsing, so lines are counted incrementally
-    for (; lineAt < offset; lineAt++) if (source[lineAt] === '\n') line++;
-    return line;
+    for (;; line++, lineAt++) {
+      const next = lineAt > breakAt ? (breakAt = source.indexOf('\n', lineAt)) : breakAt;
+      if (next < 0) breakAt = source.length;
+      if (next < 0 || next >= offset) return line;
+      lineAt = next;
+    }
   };
   const fail = (offset = at) => {
     const before = source.slice(0, offset);
     reject('invalid_input', { line: before.split('\n').length, column: offset - before.lastIndexOf('\n') });
   };
-  const decode = (raw, offset) => raw.replace(/&(?:(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);)?/g, (match, body) => {
+  const decode = (raw, offset) => (!raw.includes('&') ? raw : raw.replace(/&(?:(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);)?/g, (match, body) => {
     if (!body) fail(offset);
     if (body[0] !== '#') return ENTITIES[body] ?? fail(offset);
     const point = body[1] === 'x' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
     return legal(point) ? String.fromCodePoint(point) : fail(offset);
-  });
+  }));
   if (source.startsWith('<?xml')) {
     const end = source.indexOf('?>');
     if (end < 0) fail();
@@ -153,12 +159,31 @@ function parseXml(source) {
     const parent = stack[stack.length - 1], last = parent.children[parent.children.length - 1];
     if (text && typeof last === 'string') parent.children[parent.children.length - 1] = last + text; else if (text) parent.children.push(text);
   };
+  const openTag = () => {
+    OPEN.lastIndex = at;
+    const match = OPEN.exec(source);
+    const parent = stack[stack.length - 1];
+    if (!match || (stack.length === 1 && parent.children.length) || stack.length > 200) fail();
+    const attrs = [];
+    if (match[2]) for (const [, name, double, single] of match[2].matchAll(ATTRIBUTE)) {
+      if (attrs.some(([known]) => known === name)) fail();
+      attrs.push([name, decode(double ?? single, at)]);
+    }
+    const element = { name: match[1], attrs, children: [], line: where(at) };
+    parent.children.push(element);
+    if (!match[3]) stack.push(element);
+    at = OPEN.lastIndex;
+  };
   while (at < source.length) {
     if (source[at] !== '<') {
-      const end = source.indexOf('<', at) < 0 ? source.length : source.indexOf('<', at);
+      const next = source.indexOf('<', at), end = next < 0 ? source.length : next;
       const raw = source.slice(at, end);
-      if (stack.length === 1) { if (raw.trim()) fail(); } else add(decode(raw, at));
+      if (stack.length === 1) { if (raw.trim()) fail(); }
+      // White space between the parts of a file says nothing, and a big file is full of it.
+      else if (!FRAMES.has(stack[stack.length - 1].name) || raw.trim()) add(decode(raw, at));
       at = end;
+    } else if (source[at + 1] !== '!' && source[at + 1] !== '?' && source[at + 1] !== '/') {
+      openTag();
     } else if (source.startsWith('<!--', at)) {
       const end = source.indexOf('-->', at + 4);
       if (end < 0) fail();
@@ -180,21 +205,7 @@ function parseXml(source) {
       if (!match || stack.length === 1 || stack[stack.length - 1].name !== match[1]) fail();
       stack.pop();
       at = CLOSE.lastIndex;
-    } else {
-      OPEN.lastIndex = at;
-      const match = OPEN.exec(source);
-      const parent = stack[stack.length - 1];
-      if (!match || (stack.length === 1 && parent.children.length) || stack.length > 200) fail();
-      const attrs = [];
-      for (const [, name, double, single] of match[2].matchAll(ATTRIBUTE)) {
-        if (attrs.some(([known]) => known === name)) fail();
-        attrs.push([name, decode(double ?? single, at)]);
-      }
-      const element = { name: match[1], attrs, children: [], line: where(at) };
-      parent.children.push(element);
-      if (!match[3]) stack.push(element);
-      at = OPEN.lastIndex;
-    }
+    } else openTag();
   }
   if (stack.length > 1 || !document.children.length) fail(source.length);
   return document.children[0];
@@ -298,6 +309,8 @@ function read(input) {
           reference: { version, documentId, fileId, unitId, segmentId },
           ...(/^[1-9]\d{0,8}$/.test(maxwidth ?? '') ? { maxLength: Number(maxwidth) } : {}) });
       });
+      // What was read is not needed twice: a big file would not fit into memory otherwise.
+      entry.children = [];
     }
   });
   return { sourceLanguage, targetLanguages, documents, units };

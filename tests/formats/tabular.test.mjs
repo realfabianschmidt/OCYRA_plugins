@@ -116,6 +116,14 @@ test('xliff: malformed, unsupported and hostile files are refused with codes and
   assert.deepEqual(await xliff({ ...request('x'), target: 'media-subtitle' }), fail('unsupported_input'));
   assert.deepEqual(await xliff({ operation: 'import' }), fail('invalid_input'));
 });
+test('xliff: white space inside a text stays, between the parts it is dropped, and lines still count', async () => {
+  const spaced = wrap12('\n\n  <trans-unit id="1">\n  <source> a <x id="b"/> </source>\n  <note> n </note>\n</trans-unit>\n');
+  const [unit] = (await xliff(request(spaced))).artifact.track.units;
+  assert.deepEqual([unit.source, unit.notes], [' a {b} ', [' n ']]);
+  const at = async (content) => (await xliff(request(content))).error.location.line;
+  assert.equal(await at(wrap12('\n\n<trans-unit id="1"><source>s</source></trans-unit>\n\n<trans-unit id="1"><source>s</source></trans-unit>')), 5);
+  assert.equal(await at(wrap12('\n<trans-unit id="1">\nstray &bogus; text</trans-unit>')), 2);
+});
 test('xliff: truncations and single-byte mutations never throw or escape the envelope', async () => {
   const content = read('xliff/slides-2.1.xlf');
   for (let at = 0; at < content.length; at += 7) {
