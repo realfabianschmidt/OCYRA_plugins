@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TARGET = 'wasm32-wasip1';
 const DRAWERS = {
-  word: { format: 'docx', reads: 'WordCraft', fonts: ['OFL-Inter.txt', 'OFL-SourceSans3.txt', 'OFL-SourceSerif4.txt'] },
-  excel: { format: 'xlsx', reads: 'GridCraft', fonts: [] },
+  word: { format: 'docx', reads: 'WordCraft', fonts: 'wordcraft-fonts' },
+  excel: { format: 'xlsx', reads: 'GridCraft' },
 };
 const RULE = '='.repeat(72);
 const START = `${RULE}\npages.wasm contains the following open-source software.\n`;
@@ -79,14 +79,22 @@ function list({ reads, fonts }, folder) {
   if (!text) throw new Error('no Apache licence text');
   const block = (title, body) => `${RULE}\n${title}\n\n${body}\n`;
   let out = `${START}The pages are drawn by parts of ${reads}, by the ArtCraft Team and its contributors; the\nproject does not endorse this plugin.\n\n`;
-  out += block('Used under the Apache License, Version 2.0', apache.join('\n'));
+  out += block('Used under the Apache License, Version 2.0', [...apache, 'The standard library of Rust'].join('\n'));
   out += block('Apache License, Version 2.0', text);
   for (const [body, name] of extra) out += block(`Notice that comes with ${name}`, body);
   for (const [body, names] of single) out += block(names.join('\n'), body);
-  if (fonts.length) {
+  // The standard library's C part, which no package list names.
+  out += block('wasi-libc', read(join(HERE, 'licences', 'wasi-libc.txt')));
+  if (fonts) {
     const { packages } = JSON.parse(cargo(folder, ['metadata', '--locked', '--format-version', '1', '--filter-platform', TARGET]));
-    const crate = packages.find((one) => one.name === 'wordcraft-fonts').manifest_path;
-    for (const font of fonts) out += block(`Font files: ${font.slice(4, -4)}`, read(resolve(dirname(crate), '../../assets/fonts', font)));
+    const crate = packages.find((one) => one.name === fonts).manifest_path;
+    const place = resolve(dirname(crate), '../../assets/fonts');
+    // Every font of the folder is in the file; one without its licence ends the build.
+    const files = readdirSync(place).filter((name) => /\.[ot]tf$/i.test(name));
+    if (!files.length) throw new Error('no fonts found');
+    for (const family of new Set(files.map((name) => name.split(/[-.]/)[0]))) {
+      out += block(`Font files: ${family}`, read(join(place, `OFL-${family}.txt`)));
+    }
   }
   return out;
 }
