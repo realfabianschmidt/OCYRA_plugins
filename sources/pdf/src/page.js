@@ -86,18 +86,19 @@ export function meets(lines, area, evenOdd) {
 
 const FILLS = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
 const STROKES = new Set([OPS.stroke, OPS.closeStroke]);
+const STROKED_FILLS = new Set([OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
 const EVEN_ODD = new Set([OPS.eoFill, OPS.eoFillStroke, OPS.closeEOFillStroke]);
 const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject,
   OPS.paintImageMaskXObjectGroup, OPS.paintInlineImageXObjectGroup, OPS.paintImageXObjectRepeat,
   OPS.paintImageMaskXObjectRepeat, OPS.paintSolidColorImageMask]);
 
-// surfaces: { order, area, kind: 'fill'|'line'|'picture', colour, lines, evenOdd }
+// surfaces: { order, area, half, kind: 'fill'|'line'|'picture', colour, lines, evenOdd }
 // pieces:   { order, x, y, end, colour, font, plain }
 export function walk(list, base, fontOf, budget) {
   const surfaces = [], pieces = [], stack = [];
   const everything = [-1e6, -1e6, 1e6, 1e6];
   let s = { m: base, fill: '#000000', opaque: true, tm: [1, 0, 0, 1, 0, 0], x: 0, y: 0, lx: 0, ly: 0,
-    font: null, size: 0, h: 1, chars: 0, words: 0, leading: 0, rise: 0, mode: 0 };
+    font: null, size: 0, line: 1, h: 1, chars: 0, words: 0, leading: 0, rise: 0, mode: 0 };
   let depth = 0;
   const save = () => { stack.push({ ...s }); };
   const restore = () => { if (stack.length) s = stack.pop(); };
@@ -108,11 +109,13 @@ export function walk(list, base, fontOf, budget) {
     if (op === OPS.save) save();
     else if (op === OPS.restore) restore();
     else if (op === OPS.transform) s.m = multiply(s.m, a);
+    else if (op === OPS.setLineWidth) s.line = a[0];
     else if (op === OPS.setFillRGBColor || op === OPS.setFillGray || op === OPS.setFillCMYKColor) s.fill = colour(a);
     else if (op === OPS.setFillColorN || op === OPS.setFillTransparent) s.fill = null;
     else if (op === OPS.setGState) {
       for (const [key, value] of a[0]) {
         if (key === 'ca') s.ca = value !== 1;
+        else if (key === 'LW') s.line = value;
         else if (key === 'SMask') s.mask = Boolean(value);
         else if (key === 'BM') s.blend = value !== 'source-over' && value !== 'Normal';
         else if (key === 'Font') { s.font = value[0]; s.size = value[1]; }
@@ -130,7 +133,9 @@ export function walk(list, base, fontOf, budget) {
       if (!data || (!fills && !STROKES.has(paint))) continue;
       const area = bounds ? box(corners(bounds).map(([x, y]) => at(s.m, x, y))) : everything;
       const lines = data.length < 4096 ? outlines(data, s.m) : null;
-      surfaces.push({ order, area, kind: fills ? 'fill' : 'line', lines, evenOdd: EVEN_ODD.has(paint),
+      // Half the width of a drawn line lies on each side of its path.
+      const half = STROKES.has(paint) || STROKED_FILLS.has(paint) ? 0.5 * s.line * Math.sqrt(Math.abs(s.m[0] * s.m[3] - s.m[1] * s.m[2])) : 0;
+      surfaces.push({ order, area, half, kind: fills ? 'fill' : 'line', lines, evenOdd: EVEN_ODD.has(paint),
         colour: fills && lines && s.opaque ? s.fill : null });
     } else if (op === OPS.shadingFill) picture(order, everything);
     else if (PICTURES.has(op)) picture(order, box(corners([0, 0, 1, 1]).map(([x, y]) => at(s.m, x, y))));

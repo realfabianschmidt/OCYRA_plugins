@@ -161,7 +161,7 @@ test('letters below the line are covered, and a rule below them stays', async ()
     + ' /Ascent 880 /Descent -120 /CapHeight 733 /StemV 95 >> >>'), 'latin1');
   const below = async (text, before = '', change = (track) => track) => {
     const bytes = shallow(page([[40, 500, 20, text]], { before })), source = change((await load(bytes)).artifact.track);
-    const [unit] = source.units, [region] = unit.anchor.regions;
+    const unit = source.units.find((one) => one.source === text), [region] = unit.anchor.regions;
     const { artifact } = await write(bytes, source, [{ id: unit.id, font: 0, text: 'Neu' }]);
     const output = Buffer.from(artifact.file.data.bytes_base64, 'base64'), all = output.toString('latin1');
     const drawn = [...all.matchAll(/\/Length (\d+)[^>]*>>\s*stream\r?\n/g)].map((found) => {
@@ -179,6 +179,10 @@ test('letters below the line are covered, and a rule below them stays', async ()
   near((await below('Harbour')).cover, 3.6);
   // The line of a table cell is not painted over.
   near((await below('Language', '0.5 w 30 495 m 300 495 l S\n')).cover, 3.6);
+  // A thick one is as wide as it is drawn, not as thin as its path.
+  near((await below('Language', '3 w 30 493 m 300 493 l S\n')).cover, 3.6);
+  // The marks over the capitals of the next text stay too: they begin 20 points over its baseline.
+  near((await below('Language', '0 0 1 rg BT /F1 20 Tf 40 475 Td (\xDCBER) Tj ET 0 g\n')).cover, 5);
   // A place an earlier version measured holds the cover.
   near((await below('Language', '', (track) => { track.units[0].anchor.regions[0].height -= 260; return track; })).cover, 4.5);
 });

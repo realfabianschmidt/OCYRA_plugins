@@ -155,7 +155,10 @@ function neighbours(all) {
     const [from, to] = [Math.min(...unit.map((line) => line.v - 1.5 * line.size)), Math.max(...unit.map((line) => line.v + line.size))];
     each(from, to, (k) => bands.get(k)?.forEach(([line, area]) => { if (line.angle === unit[0].angle) found.set(line, area); }));
     unit.forEach((line) => found.delete(line));
-    return [...found.values()];
+    const boxes = [...found.values()];
+    // Where the letters of those texts begin, with the marks over a capital.
+    boxes.tops = [...found.keys()].map((line) => [line.u, line.v - Math.max(line.ascent, line.size), line.end, line.v]);
+    return boxes;
   };
 }
 const ACCENTED = /\p{Lu}\p{M}/u;
@@ -173,7 +176,8 @@ function place(line, right, foreign, crossed) {
   const tall = foreign.some((box) => touches(box, [own[0], high, own[2], bottom])) ? own[1] : high;
   // Fonts for East Asian text often name less room below the line than their Latin letters take.
   const deep = Math.max(bottom, line.v + 0.25 * line.size + rim), below = [own[0], bottom, own[2], deep];
-  const low = deep === bottom || foreign.some((box) => touches(box, below)) || crossed(below) ? bottom : deep;
+  const free = Math.min(deep, ...foreign.tops.filter((box) => touches(box, below)).map((box) => box[1]));
+  const low = free <= bottom || crossed([own[0], bottom, own[2], free]) ? bottom : free;
   const letters = line.text.normalize('NFD');
   const beside = foreign.filter((box) => box[0] >= line.end && box[1] < low && box[3] > tall).map((box) => box[0]);
   return { cover: [own[0], ACCENTED.test(letters) ? tall : own[1], own[2], DEEP.test(letters) ? low : bottom],
@@ -211,7 +215,8 @@ export function pageUnits(page, content, base, sheet, drawn, readOnly) {
     const sheetArea = ([u0, v0, u1, v1]) => box([[u0, v0], [u1, v1]].map((point) => back(first.angle, point)));
     // Something drawn just below a line, such as the rule of a cell, is never covered.
     const crossed = (area) => drawn.surfaces.some((surface) => {
-      const inner = sheetArea(area);
+      const [x0, y0, x1, y1] = sheetArea(area), wide = surface.half ?? 0;
+      const inner = [x0 - wide, y0 - wide, x1 + wide, y1 + wide];
       if (!touches(surface.area, inner)) return false;
       return (surface.lines ? meets(surface.lines, inner, surface.evenOdd) : 'part') === 'part';
     });

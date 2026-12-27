@@ -153,7 +153,7 @@ function parseXml(source) {
     if (encoding && !/^utf-(8|16)$/i.test(encoding[1])) reject('unsupported_input');
     at = end + 2;
   }
-  const document = { name: '', attrs: [], children: [] };
+  const document = { name: '', attrs: [], children: [], frame: true };
   const stack = [document];
   const add = (text) => {
     const parent = stack[stack.length - 1], last = parent.children[parent.children.length - 1];
@@ -169,7 +169,7 @@ function parseXml(source) {
       if (attrs.some(([known]) => known === name)) fail();
       attrs.push([name, decode(double ?? single, at)]);
     }
-    const element = { name: match[1], attrs, children: [], line: where(at) };
+    const element = { name: match[1], attrs, children: [], line: where(at), frame: parent.frame && FRAMES.has(match[1]) };
     parent.children.push(element);
     if (!match[3]) stack.push(element);
     at = OPEN.lastIndex;
@@ -180,7 +180,7 @@ function parseXml(source) {
       const raw = source.slice(at, end);
       if (stack.length === 1) { if (raw.trim()) fail(); }
       // White space between the parts of a file says nothing, and a big file is full of it.
-      else if (!FRAMES.has(stack[stack.length - 1].name) || raw.trim()) add(decode(raw, at));
+      else if (!stack[stack.length - 1].frame || raw.trim()) add(decode(raw, at));
       at = end;
     } else if (source[at + 1] !== '!' && source[at + 1] !== '?' && source[at + 1] !== '/') {
       openTag();
