@@ -1,0 +1,175 @@
+{
+ "task": "transcribe",
+ "language": "english",
+ "duration": 19.110000610351562,
+ "text": " Welcome to the harbor of Hamburg. Every morning, the\n fishing boats return before sunrise.",
+ "segments": [
+  {
+   "id": 0,
+   "text": " Welcome to the harbor of Hamburg. Every morning, the",
+   "start": 0,
+   "end": 3.72,
+   "tokens": [
+    4027,
+    281,
+    264,
+    36947,
+    295,
+    34118,
+    13,
+    2048,
+    2446,
+    11,
+    264
+   ],
+   "words": [
+    {
+     "word": " Welcome",
+     "start": 0.11,
+     "end": 0.37,
+     "t_dtw": -1,
+     "probability": 0.9792311787605286
+    },
+    {
+     "word": " to",
+     "start": 0.37,
+     "end": 0.45,
+     "t_dtw": -1,
+     "probability": 0.9995633363723755
+    },
+    {
+     "word": " the",
+     "start": 0.47000000000000003,
+     "end": 0.63,
+     "t_dtw": -1,
+     "probability": 0.9996300339698792
+    },
+    {
+     "word": " harbor",
+     "start": 0.63,
+     "end": 0.9500000000000001,
+     "t_dtw": -1,
+     "probability": 0.7404642105102539
+    },
+    {
+     "word": " of",
+     "start": 0.9500000000000001,
+     "end": 1.03,
+     "t_dtw": -1,
+     "probability": 0.9999351501464844
+    },
+    {
+     "word": " Hamburg",
+     "start": 1.06,
+     "end": 1.42,
+     "t_dtw": -1,
+     "probability": 0.9958999752998352
+    },
+    {
+     "word": ".",
+     "start": 1.42,
+     "end": 1.61,
+     "t_dtw": -1,
+     "probability": 0.9667425751686096
+    },
+    {
+     "word": " Every",
+     "start": 1.61,
+     "end": 1.69,
+     "t_dtw": -1,
+     "probability": 0.5688174962997437
+    },
+    {
+     "word": " morning",
+     "start": 2.6,
+     "end": 2.95,
+     "t_dtw": -1,
+     "probability": 0.9998359680175781
+    },
+    {
+     "word": ",",
+     "start": 2.95,
+     "end": 3.18,
+     "t_dtw": -1,
+     "probability": 0.9910414814949036
+    },
+    {
+     "word": " the",
+     "start": 3.18,
+     "end": 3.2800000000000002,
+     "t_dtw": -1,
+     "probability": 0.9890115261077881
+    }
+   ],
+   "temperature": 0,
+   "avg_logprob": -0.07872303575277328,
+   "no_speech_prob": 1.635406653849314e-12
+  },
+  {
+   "id": 1,
+   "text": " fishing boats return before sunrise.",
+   "start": 3.72,
+   "end": 5.9,
+   "tokens": [
+    10180,
+    17772,
+    2736,
+    949,
+    33675,
+    13
+   ],
+   "words": [
+    {
+     "word": " fishing",
+     "start": 3.72,
+     "end": 3.91,
+     "t_dtw": -1,
+     "probability": 0.9998626708984375
+    },
+    {
+     "word": " boats",
+     "start": 3.91,
+     "end": 4.2700000000000005,
+     "t_dtw": -1,
+     "probability": 0.99870765209198
+    },
+    {
+     "word": " return",
+     "start": 4.2700000000000005,
+     "end": 4.7,
+     "t_dtw": -1,
+     "probability": 0.9972971081733704
+    },
+    {
+     "word": " before",
+     "start": 4.73,
+     "end": 5.15,
+     "t_dtw": -1,
+     "probability": 0.9924772381782532
+    },
+    {
+     "word": " sunrise",
+     "start": 5.15,
+     "end": 5.66,
+     "t_dtw": -1,
+     "probability": 0.9930197596549988
+    },
+    {
+     "word": ".",
+     "start": 5.66,
+     "end": 5.8500000000000005,
+     "t_dtw": -1,
+     "probability": 0.9997844696044922
+    }
+   ],
+   "temperature": 0,
+   "avg_logprob": -0.0027012142818421125,
+   "no_speech_prob": 0
+  }
+ ],
+ "detected_language": "english",
+ "detected_language_probability": 0.9997797608375549,
+ "language_probabilities": {
+  "en": 1
+ }
+}

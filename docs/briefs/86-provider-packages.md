@@ -85,3 +85,19 @@ Sources, read 2026-12-24:
 Not confirmed: the list of accepted audio formats (the examples upload WAV); a maximum number of
 `context_bias` entries (the pages read differ, 100 is kept); whether the version names ending in
 `-3-0` on the model pages are preferable to the names used here, which the transcription guide uses.
+
+## Programs on this computer (2026-12-27, app brief 136)
+
+Both packages declare `host.local`, need no key and send nothing away. The person starts the program.
+
+- **`translation/ollama`**, `http://127.0.0.1:11434`, `/api/tags` and `/api/chat` with a JSON schema that has one key per
+  text. Models that Ollama passes on to its cloud (`remote_host`, `remote_model` or a name ending in `cloud`) are never
+  used. Inline codes and placeholders travel as `<x1/>`; a text that loses one is asked for once more alone. A request
+  holds up to 6,000 characters, a text up to 12,000. A missing model is `provider_rejected`.
+- **`speech/whisper-cpp`**, `POST /inference` on port 8080 or 8178, `verbose_json`. The server is started with the model:
+  `whisper-server -m ggml-large-v3-turbo-q5_0.bin --port 8178 -t <cores>`. Tokens are joined to words; scripts without
+  spaces keep each token. Terms go as `prompt`, up to 600 characters.
+
+Checked with Ollama 0.40.26 and whisper.cpp b5907 (MIT) on Windows. Sources: Ollama `docs/api.md`, whisper.cpp
+`examples/server/server.cpp`, and the real answers; `tests/fixtures/providers/whisper-cpp.response.json` is one of them,
+of synthetic speech.

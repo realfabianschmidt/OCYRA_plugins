@@ -1,0 +1,68 @@
+{
+  "id": "speech-plugin-whisper-cpp",
+  "name": "Whisper (whisper.cpp)",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "speech.transcription",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.local",
+      "ports": [
+        8080,
+        8178
+      ]
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 1,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Transcribe on this computer. whisper.cpp's server has to be running with a model. Nothing leaves the computer.",
+  "family": "speech",
+  "settings_schema": [
+    {
+      "key": "port",
+      "label": "Port of the server",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "8080",
+          "8178"
+        ],
+        "default": "8080"
+      }
+    },
+    {
+      "key": "language",
+      "label": "Spoken language (ISO 639 code, empty for the project's)",
+      "required": false,
+      "schema": {
+        "type": "string",
+        "min_length": 0,
+        "max_length": 8,
+        "secret": false,
+        "default": ""
+      }
+    }
+  ],
+  "audioInput": {
+    "mediaTypes": [
+      "audio/wav"
+    ],
+    "maxBytes": 4194304,
+    "maxDurationMs": 120000
+  },
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

@@ -8,9 +8,11 @@ import test from 'node:test';
 const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'capabilities', 'limits',
   'description', 'family', 'settings_schema', 'audioInput', 'locales'];
 const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
-const HOSTS = {
-  'translation-plugin-deepl': ['api.deepl.com', 'api-free.deepl.com'],
-  'speech-plugin-voxtral': ['api.mistral.ai'],
+const REACH = {
+  'translation-plugin-deepl': { kind: 'host.http', hosts: ['api.deepl.com', 'api-free.deepl.com'] },
+  'speech-plugin-voxtral': { kind: 'host.http', hosts: ['api.mistral.ai'] },
+  'translation-plugin-ollama': { kind: 'host.local', ports: [11434] },
+  'speech-plugin-whisper-cpp': { kind: 'host.local', ports: [8080, 8178] },
 };
 const packages = ['translation', 'speech'].flatMap((family) => (existsSync(join('plugins', family))
   ? readdirSync(join('plugins', family)).map((name) => ({ family, name, directory: join('plugins', family, name) })) : []));
@@ -28,7 +30,7 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
     assert.deepEqual([manifest.role, manifest.family, manifest.runtime],
       [speech ? 'speech.transcription' : 'translation', family, { mode: 'quickjs' }]);
     assert.ok(existsSync(join(directory, manifest.entry)));
-    assert.deepEqual(manifest.capabilities[0], { kind: 'host.http', hosts: HOSTS[manifest.id] });
+    assert.deepEqual(manifest.capabilities[0], REACH[manifest.id]);
     assert.deepEqual(manifest.capabilities.slice(1), speech ? [] : [{ kind: 'host.terminology' }]);
     assert.deepEqual(Object.keys(manifest.limits).sort(), [...LIMITS].sort());
     assert.ok(Object.values(manifest.limits).every((value) => Number.isSafeInteger(value) && value > 0));
@@ -43,7 +45,8 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
     const keys = manifest.settings_schema.map((field) => field.key);
     assert.equal(new Set(keys).size, keys.length);
     const secrets = manifest.settings_schema.filter((field) => field.schema.secret);
-    assert.deepEqual(secrets.map((field) => [field.key, field.required, 'default' in field.schema]), [['apiKey', true, false]]);
+    assert.deepEqual(secrets.map((field) => [field.key, field.required, 'default' in field.schema]), 
+      REACH[manifest.id].kind === 'host.local' ? [] : [['apiKey', true, false]]);
     for (const field of manifest.settings_schema) {
       if (field.schema.type === 'enum') assert.ok(field.schema.values.includes(field.schema.default), field.key);
       if (field.credential) assert.ok(field.schema.secret && !field.credential.prefix.startsWith(' '));

@@ -1,0 +1,4 @@
+{
+  "title": "Whisper (whisper.cpp)",
+  "description": "Transcribe on this computer. whisper.cpp's server has to be running with a model. Nothing leaves the computer."
+}

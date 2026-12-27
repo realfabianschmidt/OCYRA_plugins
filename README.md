@@ -16,7 +16,7 @@ list into NOTICES.txt; commit both. Word is read and laid out by parts of WordCr
 at a fixed commit. The protocol is in the app's docs/spec/PLUGIN_API.md, "Page drawer".
 plugins/audit/foundation-adapter is a synthetic text adapter: it joins repeated spaces and questions repeated
 marks, and makes no accessibility or standards claim.
-Provider packages: DeepL and Voxtral; see docs/briefs/86-provider-packages.md.
+Provider packages: DeepL and Voxtral (cloud), Ollama and whisper.cpp (programs on this computer); see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
 Also npm run test:reference:gp03 -- --reference <app GP03 directory>. The reference path is an explicit checkout argument; no app source is copied here.

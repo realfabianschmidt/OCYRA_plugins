@@ -1,0 +1,73 @@
+{
+  "id": "translation-plugin-ollama",
+  "name": "Ollama",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "translation",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.local",
+      "ports": [
+        11434
+      ]
+    },
+    {
+      "kind": "host.terminology"
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 20,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Translate with a language model on this computer. Ollama has to be installed and running. Nothing leaves the computer.",
+  "family": "translation",
+  "settings_schema": [
+    {
+      "key": "model",
+      "label": "Model (empty: chosen from the installed ones)",
+      "required": false,
+      "schema": {
+        "type": "string",
+        "min_length": 0,
+        "max_length": 200,
+        "secret": false,
+        "default": ""
+      }
+    },
+    {
+      "key": "formality",
+      "label": "Form of address",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "default",
+          "formal",
+          "informal"
+        ],
+        "default": "default"
+      }
+    },
+    {
+      "key": "terminology",
+      "label": "Use matching terms",
+      "required": false,
+      "schema": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  ],
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}
