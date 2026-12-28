@@ -1,0 +1,39 @@
+{
+  "name": "a file with styles and breaks",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.ass",
+      "mediaType": "text/plain",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.ass"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635040000000",
+            "id": "ass-1",
+            "startTime": "254016000000",
+            "text": "{\\an8\\i1}Hello, {\\b1}world{\\b0}\nsecond line"
+          },
+          {
+            "endTime": "914711616000000",
+            "id": "ass-2",
+            "startTime": "914460140160000",
+            "text": "Second cue"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "name": "the texts of a small file",
+  "operation": "import",
+  "request": {
+    "target": "document-paged",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "docx-source.docx",
+      "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "data": {
+        "encoding": "base64",
+        "bytes_base64": {
+          "$base64": "docx-source.docx"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "document-paged",
+      "track": {
+        "sourceLanguage": "en",
+        "sourceSha256": "5e1806f994ade0928c7dfa9437e485835cce85e45ef8f312fcc77365f89e29eb",
+        "units": [
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 11,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p2"
+            },
+            "id": "p2",
+            "source": "North coast"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 4,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p3"
+            },
+            "id": "p3",
+            "source": "Pier"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 13,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p4"
+            },
+            "id": "p4",
+            "source": "Meeting point"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 14,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p5"
+            },
+            "id": "p5",
+            "source": "Porto Nord · B"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 11,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p6"
+            },
+            "id": "p6",
+            "source": "South coast"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 4,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p7"
+            },
+            "id": "p7",
+            "source": "Pier"
+          },
+          {}
+        ]
+      }
+    }
+  }
+}

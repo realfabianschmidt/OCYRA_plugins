@@ -1,0 +1,39 @@
+{
+  "name": "a file is read",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.lines",
+      "mediaType": "text/plain",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.lines"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "id": "line-1",
+            "startTime": "254016000000",
+            "endTime": "635040000000",
+            "text": "Hello\nworld"
+          },
+          {
+            "id": "line-2",
+            "startTime": "914457854016000",
+            "endTime": "914711616000000",
+            "text": "Second cue"
+          }
+        ]
+      }
+    }
+  }
+}

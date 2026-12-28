@@ -21,6 +21,11 @@ Provider packages: DeepL and Voxtral (cloud), Ollama and whisper.cpp (programs o
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
 Also npm run test:reference:gp03 -- --reference <app GP03 directory>. The reference path is an explicit checkout argument; no app source is copied here.
 
+npm run test:harness -- <plugin-harness> runs every package and example in the app's own engine and behind its checks.
+The program is built in the app's repository with cargo build -p plugin_runtime --bin plugin-harness; its guide for authors
+is docs/plugins/README.md there. A package without a case fails. examples/ holds packages to start from; none is a product
+and none is in the catalog.
+
 Historical Q1.5 evidence uses commit 0856ba3, not the current package tree. Supply a detached
 checkout of that commit to the historical spike; there is no runtime compatibility adapter.
 The app brief 38 owns end-to-end acceptance and the pinned product-package revision.

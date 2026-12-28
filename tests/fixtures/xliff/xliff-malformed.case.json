@@ -1,0 +1,21 @@
+{
+  "name": "a damaged file is refused",
+  "operation": "import",
+  "request": {
+    "target": "document-tabular",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "malformed.xlf",
+      "mediaType": "application/xliff+xml",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "malformed.xlf"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": "invalid_input"
+  }
+}

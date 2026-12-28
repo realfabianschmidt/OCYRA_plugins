@@ -1,0 +1,77 @@
+{
+  "name": "the texts of a small file",
+  "operation": "import",
+  "request": {
+    "target": "document-paged",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "pdf-source.pdf",
+      "mediaType": "application/pdf",
+      "data": {
+        "encoding": "base64",
+        "bytes_base64": {
+          "$base64": "pdf-source.pdf"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "document-paged",
+      "track": {
+        "sourceLanguage": "en",
+        "sourceSha256": "e5b0be7841989b6afe84d48e24600a01fd49d3cea7ddbb9bf0b8ca0d9fab13d7",
+        "units": [
+          {
+            "anchor": {
+              "font": "Helvetica",
+              "regions": [
+                {
+                  "height": 8219,
+                  "page": 0,
+                  "width": 2322,
+                  "x": 31442,
+                  "y": 3892
+                }
+              ],
+              "runs": [
+                {
+                  "end": 9,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p1-1"
+            },
+            "id": "p1-1",
+            "source": "Departure"
+          },
+          {
+            "anchor": {
+              "font": "Helvetica",
+              "regions": [
+                {
+                  "height": 5315,
+                  "page": 1,
+                  "width": 2322,
+                  "x": 14236,
+                  "y": 26793
+                }
+              ],
+              "runs": [
+                {
+                  "end": 7,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "p2-1"
+            },
+            "id": "p2-1",
+            "source": "Arrival"
+          }
+        ]
+      }
+    }
+  }
+}

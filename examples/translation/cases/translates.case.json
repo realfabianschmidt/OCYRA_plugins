@@ -1,0 +1,68 @@
+{
+  "name": "two texts, a term and the default tone",
+  "request": {
+    "sourceLanguage": "en",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "Open the account"
+      },
+      {
+        "id": "b",
+        "source": "File"
+      }
+    ]
+  },
+  "terms": [
+    {
+      "term": "account",
+      "translation": "Konto",
+      "forbidden": [],
+      "caseSensitive": false
+    }
+  ],
+  "http": [
+    {
+      "asks": {
+        "method": "POST",
+        "url": "https://api.example.com/translate",
+        "credential": "apiKey",
+        "body": {
+          "to": "de",
+          "tone": "neutral",
+          "terms": [
+            {
+              "term": "account",
+              "translation": "Konto"
+            }
+          ],
+          "texts": [
+            "Open the account",
+            "File"
+          ]
+        }
+      },
+      "body": {
+        "texts": [
+          "Konto öffnen",
+          "Datei"
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "targets": [
+        {
+          "unitId": "a",
+          "text": "Konto öffnen"
+        },
+        {
+          "unitId": "b",
+          "text": "Datei"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "a file with styles and breaks",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.srt",
+      "mediaType": "application/x-subrip",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.srt"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635040000000",
+            "id": "srt-1-1000-2500",
+            "startTime": "254016000000",
+            "text": "<v Anna>Hello <i>world</i>"
+          },
+          {
+            "endTime": "914711616000000",
+            "id": "srt-2-3600001-3601000",
+            "startTime": "914457854016000",
+            "text": "Second cue\ntwo lines"
+          }
+        ]
+      }
+    }
+  }
+}

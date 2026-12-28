@@ -1,0 +1,105 @@
+{
+  "name": "plain text, inline codes and a note",
+  "request": {
+    "$json": "deepl.request.json"
+  },
+  "terms": [
+    {
+      "term": "account",
+      "translation": "Konto",
+      "forbidden": [
+        "Account"
+      ],
+      "caseSensitive": false
+    }
+  ],
+  "http": [
+    {
+      "asks": {
+        "method": "POST",
+        "url": "https://api-free.deepl.com/v2/translate",
+        "credential": "apiKey",
+        "body": {
+          "text": [
+            "Open the account & <settings>."
+          ],
+          "target_lang": "DE"
+        }
+      },
+      "body": {
+        "$json": "deepl.response.plain.json"
+      }
+    },
+    {
+      "asks": {
+        "url": "https://api-free.deepl.com/v2/translate",
+        "body": {
+          "tag_handling": "xml"
+        }
+      },
+      "body": {
+        "$json": "deepl.response.markup.json"
+      }
+    },
+    {
+      "asks": {
+        "body": {
+          "text": [
+            "File"
+          ],
+          "context": "Menu entry of a text editor"
+        }
+      },
+      "body": {
+        "$json": "deepl.response.context.json"
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "targets": [
+        {
+          "text": "Öffnen Sie das Konto & die <Einstellungen>.",
+          "unitId": "plain"
+        },
+        {
+          "markup": [
+            {
+              "id": "<x id=\"0\"/>",
+              "kind": "code",
+              "label": "{0}"
+            },
+            {
+              "kind": "text",
+              "text": " Auf "
+            },
+            {
+              "id": "<g id=\"1\">",
+              "kind": "code",
+              "label": "<1>"
+            },
+            {
+              "kind": "text",
+              "text": "Speichern & so"
+            },
+            {
+              "id": "</g>",
+              "kind": "code",
+              "label": "</1>"
+            },
+            {
+              "kind": "text",
+              "text": " drücken"
+            }
+          ],
+          "text": "{0} Auf <1>Speichern & so</1> drücken",
+          "unitId": "paired"
+        },
+        {
+          "text": "Datei",
+          "unitId": "menu"
+        }
+      ]
+    }
+  }
+}

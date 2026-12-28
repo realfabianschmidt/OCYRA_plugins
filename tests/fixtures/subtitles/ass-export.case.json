@@ -1,0 +1,36 @@
+{
+  "name": "two subtitles become a file",
+  "operation": "export",
+  "request": {
+    "language": "de",
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635040000000",
+            "id": "ass-1",
+            "startTime": "254016000000",
+            "text": "{\\an8\\i1}Hello, {\\b1}world{\\b0}\nsecond line"
+          },
+          {
+            "endTime": "914711616000000",
+            "id": "ass-2",
+            "startTime": "914460140160000",
+            "text": "Second cue"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "data": {
+        "content": "[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,2,2,10,10,10,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\an8\\i1}Hello, {\\b1}world{\\b0}\\Nsecond line\nDialogue: 0,1:00:00.01,1:00:01.00,Default,,0,0,0,,Second cue\n",
+        "encoding": "text"
+      },
+      "filename": "subtitles.ass",
+      "mediaType": "text/x-ssa"
+    }
+  }
+}

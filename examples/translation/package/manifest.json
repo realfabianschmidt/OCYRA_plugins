@@ -1,0 +1,60 @@
+{
+  "id": "example-translation",
+  "name": "Example translation",
+  "description": "An example for authors: one request per call to a service that does not exist.",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "family": "translation",
+  "role": "translation",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.http",
+      "hosts": [
+        "api.example.com"
+      ]
+    },
+    {
+      "kind": "host.terminology"
+    }
+  ],
+  "settings_schema": [
+    {
+      "key": "apiKey",
+      "label": "API key",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "min_length": 1,
+        "max_length": 200,
+        "secret": true
+      }
+    },
+    {
+      "key": "tone",
+      "label": "Tone",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "neutral",
+          "friendly"
+        ],
+        "default": "neutral"
+      }
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 20,
+    "maxInputBytes": 1048576,
+    "maxOutputBytes": 1048576,
+    "timeoutMs": 60000,
+    "memoryBytes": 33554432
+  },
+  "locales": {
+    "en": "locales/en.json"
+  }
+}

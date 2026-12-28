@@ -1,0 +1,29 @@
+{
+  "name": "an answer with a text missing is refused",
+  "request": {
+    "sourceLanguage": "en",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "Open the account"
+      },
+      {
+        "id": "b",
+        "source": "File"
+      }
+    ]
+  },
+  "http": [
+    {
+      "body": {
+        "texts": [
+          "Konto öffnen"
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "error": "provider_rejected"
+  }
+}

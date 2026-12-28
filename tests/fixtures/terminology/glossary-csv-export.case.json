@@ -1,0 +1,37 @@
+{
+  "name": "a term is written",
+  "operation": "export",
+  "request": {
+    "target": "terminology",
+    "items": {
+      "resource": "glossary",
+      "terms": [
+        {
+          "sourceLanguage": "en",
+          "targetLanguage": "de",
+          "term": "account",
+          "approvedTranslation": "Konto",
+          "forbiddenVariants": [
+            "Account"
+          ],
+          "caseSensitive": false,
+          "status": "approved",
+          "domainTags": []
+        }
+      ]
+    }
+  },
+  "expect": {
+    "artifact": {
+      "file": {
+        "data": {
+          "content": "﻿sourceLanguage,targetLanguage,term,approvedTranslation,forbiddenVariants,caseSensitive,domainTags\r\nen,de,account,Konto,Account,false,\r\n",
+          "encoding": "text"
+        },
+        "filename": "glossary.csv",
+        "mediaType": "text/csv"
+      },
+      "skipped": []
+    }
+  }
+}

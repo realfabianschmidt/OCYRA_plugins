@@ -1,0 +1,23 @@
+{
+  "name": "without a frame rate it asks for one",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.sub",
+      "mediaType": "text/plain",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.sub"
+        }
+      }
+    }
+  },
+  "expect": {
+    "error": {
+      "code": "frame_rate_required"
+    }
+  }
+}

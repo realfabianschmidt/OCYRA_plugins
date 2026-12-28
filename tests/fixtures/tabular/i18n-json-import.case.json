@@ -1,0 +1,153 @@
+{
+  "name": "a table with languages",
+  "operation": "import",
+  "request": {
+    "target": "document-tabular",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.json",
+      "mediaType": "application/json",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.json"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "document-tabular",
+      "track": {
+        "documents": [
+          {
+            "dataType": "json",
+            "fileId": "",
+            "id": "document-1",
+            "name": "sample.json",
+            "original": "sample.json"
+          }
+        ],
+        "roundtripFile": null,
+        "sourceLanguage": "en",
+        "targetLanguages": [],
+        "units": [
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.welcome",
+            "key": "welcome",
+            "notes": [],
+            "reference": {
+              "documentId": "document-1",
+              "fileId": "",
+              "segmentId": "",
+              "unitId": "[\"welcome\"]",
+              "version": "i18n-json"
+            },
+            "source": "Hello {name}, you have {count, plural, one {# message} other {# messages}}",
+            "sourceMarkup": [
+              {
+                "kind": "text",
+                "text": "Hello "
+              },
+              {
+                "id": "{name}",
+                "kind": "code",
+                "label": "{name}"
+              },
+              {
+                "kind": "text",
+                "text": ", you have "
+              },
+              {
+                "id": "{count, plural, one {# message} other {# messages}}",
+                "kind": "code",
+                "label": "{count, plural, one {# message} other {# messages}}"
+              }
+            ],
+            "targets": []
+          },
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.nav.home",
+            "key": "nav.home",
+            "notes": [],
+            "reference": {
+              "documentId": "document-1",
+              "fileId": "",
+              "segmentId": "",
+              "unitId": "[\"nav\",\"home\"]",
+              "version": "i18n-json"
+            },
+            "source": "Home",
+            "sourceMarkup": [],
+            "targets": []
+          },
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.nav.deep.a.b",
+            "key": "nav.deep.a.b",
+            "notes": [],
+            "reference": {
+              "documentId": "document-1",
+              "fileId": "",
+              "segmentId": "",
+              "unitId": "[\"nav\",\"deep\",\"a.b\"]",
+              "version": "i18n-json"
+            },
+            "source": "Dotted",
+            "sourceMarkup": [],
+            "targets": []
+          },
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.a.b",
+            "key": "a.b",
+            "notes": [],
+            "reference": {
+              "documentId": "document-1",
+              "fileId": "",
+              "segmentId": "",
+              "unitId": "[\"a.b\"]",
+              "version": "i18n-json"
+            },
+            "source": "Flat dotted",
+            "sourceMarkup": [],
+            "targets": []
+          },
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.mustache",
+            "key": "mustache",
+            "notes": [],
+            "reference": {
+              "documentId": "document-1",
+              "fileId": "",
+              "segmentId": "",
+              "unitId": "[\"mustache\"]",
+              "version": "i18n-json"
+            },
+            "source": "Hi {{user}}",
+            "sourceMarkup": [
+              {
+                "kind": "text",
+                "text": "Hi "
+              },
+              {
+                "id": "{{user}}",
+                "kind": "code",
+                "label": "{{user}}"
+              }
+            ],
+            "targets": []
+          }
+        ]
+      }
+    }
+  }
+}

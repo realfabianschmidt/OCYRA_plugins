@@ -1,0 +1,38 @@
+{
+  "id": "example-transcription",
+  "name": "Example transcription",
+  "description": "An example for authors: sends the sound to a service that does not exist.",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "family": "speech",
+  "role": "speech.transcription",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [
+    {
+      "kind": "host.http",
+      "hosts": [
+        "api.example.com"
+      ]
+    }
+  ],
+  "audioInput": {
+    "mediaTypes": [
+      "audio/wav"
+    ],
+    "maxBytes": 4000000,
+    "maxDurationMs": 120000
+  },
+  "limits": {
+    "maxBatchItems": 20,
+    "maxInputBytes": 1048576,
+    "maxOutputBytes": 1048576,
+    "timeoutMs": 60000,
+    "memoryBytes": 33554432
+  },
+  "locales": {
+    "en": "locales/en.json"
+  }
+}

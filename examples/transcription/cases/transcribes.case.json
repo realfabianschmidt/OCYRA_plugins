@@ -1,0 +1,59 @@
+{
+  "name": "two sentences with their times",
+  "request": {
+    "audio": {
+      "id": "sound",
+      "mediaType": "audio/wav",
+      "byteLength": 96044,
+      "durationTicks": "762048000000"
+    },
+    "language": "en",
+    "terms": []
+  },
+  "http": [
+    {
+      "asks": {
+        "multipart": [
+          {
+            "name": "language",
+            "text": "en"
+          },
+          {
+            "name": "file",
+            "audio": "sound"
+          }
+        ]
+      },
+      "body": {
+        "segments": [
+          {
+            "start": 0,
+            "end": 1.25,
+            "text": " Hello."
+          },
+          {
+            "start": 1.25,
+            "end": 3,
+            "text": " How are you?"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "segments": [
+        {
+          "startTicks": "0",
+          "endTicks": "317520000000",
+          "text": "Hello."
+        },
+        {
+          "startTicks": "317520000000",
+          "endTicks": "762048000000",
+          "text": "How are you?"
+        }
+      ]
+    }
+  }
+}

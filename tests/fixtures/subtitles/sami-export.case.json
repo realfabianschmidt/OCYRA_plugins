@@ -1,0 +1,36 @@
+{
+  "name": "two subtitles become a file",
+  "operation": "export",
+  "request": {
+    "language": "de",
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635040000000",
+            "id": "sami-1",
+            "startTime": "254016000000",
+            "text": "Hello <i>world</i>\nsecond line"
+          },
+          {
+            "endTime": "914711616000000",
+            "id": "sami-2",
+            "startTime": "914457854016000",
+            "text": "Second cue"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "data": {
+        "content": "<SAMI>\n<HEAD>\n<STYLE TYPE=\"text/css\">\n<!--\nP { text-align:center; }\n.DECC { Name:de; lang:de; SAMIType:CC; }\n-->\n</STYLE>\n</HEAD>\n<BODY>\n<SYNC Start=1000><P Class=DECC>Hello <i>world</i><br>second line\n<SYNC Start=2500><P Class=DECC>&nbsp;\n<SYNC Start=3600001><P Class=DECC>Second cue\n<SYNC Start=3601000><P Class=DECC>&nbsp;\n</BODY>\n</SAMI>\n",
+        "encoding": "text"
+      },
+      "filename": "subtitles.smi",
+      "mediaType": "application/x-sami"
+    }
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "name": "a real answer of the server",
+  "request": {
+    "$json": "speech.request.json"
+  },
+  "http": [
+    {
+      "asks": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8080/inference"
+      },
+      "body": {
+        "$json": "whisper-cpp.response.json"
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "segments": [
+        {
+          "endTicks": "944939520000",
+          "startTicks": "0",
+          "text": "Welcome to the harbor of Hamburg. Every morning, the",
+          "words": [
+            {
+              "endTicks": "93985920000",
+              "startTicks": "27941760000",
+              "text": "Welcome"
+            },
+            {
+              "endTicks": "114307200000",
+              "startTicks": "93985920000",
+              "text": "to"
+            },
+            {
+              "endTicks": "160030080000",
+              "startTicks": "119387520000",
+              "text": "the"
+            },
+            {
+              "endTicks": "241315200000",
+              "startTicks": "160030080000",
+              "text": "harbor"
+            },
+            {
+              "endTicks": "261636480000",
+              "startTicks": "241315200000",
+              "text": "of"
+            },
+            {
+              "endTicks": "408965760000",
+              "startTicks": "269256960000",
+              "text": "Hamburg."
+            },
+            {
+              "endTicks": "429287040000",
+              "startTicks": "408965760000",
+              "text": "Every"
+            },
+            {
+              "endTicks": "807770880000",
+              "startTicks": "660441600000",
+              "text": "morning,"
+            },
+            {
+              "endTicks": "833172480000",
+              "startTicks": "807770880000",
+              "text": "the"
+            }
+          ]
+        },
+        {
+          "endTicks": "1498694400000",
+          "startTicks": "944939520000",
+          "text": "fishing boats return before sunrise.",
+          "words": [
+            {
+              "endTicks": "993202560000",
+              "startTicks": "944939520000",
+              "text": "fishing"
+            },
+            {
+              "endTicks": "1084648320000",
+              "startTicks": "993202560000",
+              "text": "boats"
+            },
+            {
+              "endTicks": "1193875200000",
+              "startTicks": "1084648320000",
+              "text": "return"
+            },
+            {
+              "endTicks": "1308182400000",
+              "startTicks": "1201495680000",
+              "text": "before"
+            },
+            {
+              "endTicks": "1485993600000",
+              "startTicks": "1308182400000",
+              "text": "sunrise."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

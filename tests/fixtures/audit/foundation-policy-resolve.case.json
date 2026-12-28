@@ -1,0 +1,33 @@
+{
+  "name": "the rules of a profile",
+  "request": {
+    "requestKind": "resolve-policy",
+    "profileId": "foundation-fixture"
+  },
+  "expect": {
+    "artifact": {
+      "artifactType": "PolicyConstraintsArtifact",
+      "policy": {
+        "checklist": [
+          {
+            "appliesToVideo": false,
+            "id": "text-length",
+            "title": "Text length"
+          },
+          {
+            "appliesToVideo": true,
+            "id": "video-context",
+            "title": "Video context"
+          }
+        ],
+        "maxCharsPerSecond": 20,
+        "maxLineLength": 42,
+        "maxLines": 2,
+        "profileId": "foundation-fixture",
+        "profileName": "Synthetic foundation fixture",
+        "profileVersion": "0.1.0",
+        "standardsReference": "fixture-only"
+      }
+    }
+  }
+}

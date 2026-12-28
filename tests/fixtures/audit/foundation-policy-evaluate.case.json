@@ -1,0 +1,47 @@
+{
+  "name": "subtitles are checked",
+  "request": {
+    "requestKind": "evaluate-audit",
+    "profileId": "foundation-fixture",
+    "facts": {
+      "scope": "subtitle-segments",
+      "language": "de",
+      "hasVideo": true,
+      "segments": [
+        {
+          "id": "cue",
+          "index": 1,
+          "startTime": "0",
+          "endTime": "254016000000",
+          "text": "exact",
+          "charCount": 5,
+          "lineCount": 1,
+          "maxLineLength": 5,
+          "gapToNext": null
+        }
+      ]
+    }
+  },
+  "expect": {
+    "artifact": {
+      "artifactType": "AuditReportArtifact",
+      "report": {
+        "checklist": [
+          {
+            "id": "text-length",
+            "status": "pass"
+          },
+          {
+            "id": "video-context",
+            "status": "manual"
+          }
+        ],
+        "failCount": 0,
+        "issues": [],
+        "profileId": "foundation-fixture",
+        "scope": "subtitle-segments",
+        "totalItems": 1
+      }
+    }
+  }
+}

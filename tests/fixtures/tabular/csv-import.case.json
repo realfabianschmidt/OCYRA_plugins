@@ -1,0 +1,81 @@
+{
+  "name": "a table with languages",
+  "operation": "import",
+  "request": {
+    "target": "document-tabular",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.csv",
+      "mediaType": "text/csv",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.csv"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "document-tabular",
+      "track": {
+        "documents": [
+          {
+            "dataType": "csv",
+            "fileId": "",
+            "id": "document-1",
+            "name": "sample.csv",
+            "original": "sample.csv"
+          }
+        ],
+        "roundtripFile": null,
+        "sourceLanguage": "en",
+        "targetLanguages": [
+          "de",
+          "fr-CA"
+        ],
+        "units": [
+          {
+            "context": "Home page",
+            "documentId": "document-1",
+            "id": "document-1.welcome",
+            "key": "welcome",
+            "notes": [
+              "first",
+              "second"
+            ],
+            "reference": null,
+            "source": "Hello; \"world\"",
+            "sourceMarkup": [],
+            "targets": [
+              {
+                "language": "de",
+                "provenanceReference": null,
+                "reviewState": "translated",
+                "text": "Hallo, \"Welt\""
+              }
+            ]
+          },
+          {
+            "context": "",
+            "documentId": "document-1",
+            "id": "document-1.empty",
+            "key": "empty",
+            "notes": [],
+            "reference": null,
+            "source": "Save",
+            "sourceMarkup": [],
+            "targets": [
+              {
+                "language": "fr-CA",
+                "provenanceReference": null,
+                "reviewState": "translated",
+                "text": "Enregistrer"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

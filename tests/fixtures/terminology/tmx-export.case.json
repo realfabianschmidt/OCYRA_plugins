@@ -1,0 +1,31 @@
+{
+  "name": "an entry with special characters",
+  "operation": "export",
+  "request": {
+    "target": "terminology",
+    "items": {
+      "resource": "memory",
+      "entries": [
+        {
+          "sourceLanguage": "en",
+          "targetLanguage": "de",
+          "sourceText": "A & B <i>",
+          "targetText": " two\nlines\t"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "artifact": {
+      "file": {
+        "data": {
+          "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tmx version=\"1.4\">\n  <header creationtool=\"format-plugin-tmx\" creationtoolversion=\"1\" segtype=\"block\" o-tmf=\"none\" adminlang=\"en\" srclang=\"en\" datatype=\"plaintext\"/>\n  <body>\n    <tu srclang=\"en\">\n      <tuv xml:lang=\"en\"><seg>A &amp; B &lt;i&gt;</seg></tuv>\n      <tuv xml:lang=\"de\"><seg> two\nlines\t</seg></tuv>\n    </tu>\n  </body>\n</tmx>\n",
+          "encoding": "text"
+        },
+        "filename": "memory.tmx",
+        "mediaType": "application/x-tmx+xml"
+      },
+      "skipped": []
+    }
+  }
+}

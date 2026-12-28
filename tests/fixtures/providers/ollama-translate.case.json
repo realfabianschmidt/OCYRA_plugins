@@ -1,0 +1,78 @@
+{
+  "name": "two texts with a term and a note",
+  "request": {
+    "sourceLanguage": "en-US",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "Open the account"
+      },
+      {
+        "id": "b",
+        "source": " File\n",
+        "context": "A menu",
+        "maxLength": 12
+      }
+    ]
+  },
+  "terms": [
+    {
+      "term": "account",
+      "translation": "Konto",
+      "forbidden": [
+        "Account"
+      ],
+      "caseSensitive": false
+    }
+  ],
+  "http": [
+    {
+      "asks": {
+        "method": "GET",
+        "url": "http://127.0.0.1:11434/api/tags"
+      },
+      "body": {
+        "models": [
+          {
+            "name": "qwen2.5:7b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "asks": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/chat",
+        "body": {
+          "model": "qwen2.5:7b",
+          "stream": false
+        }
+      },
+      "body": {
+        "done": true,
+        "message": {
+          "role": "assistant",
+          "content": "{\"1\": \"Konto öffnen\", \"2\": \" Datei \"}"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "targets": [
+        {
+          "unitId": "a",
+          "text": "Konto öffnen"
+        },
+        {
+          "unitId": "b",
+          "text": " Datei\n"
+        }
+      ]
+    }
+  }
+}

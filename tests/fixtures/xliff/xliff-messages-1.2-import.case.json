@@ -1,0 +1,23 @@
+{
+  "name": "messages-1.2",
+  "operation": "import",
+  "request": {
+    "target": "document-tabular",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "messages-1.2.xlf",
+      "mediaType": "application/xliff+xml",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "messages-1.2.xlf"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "$json": "messages-1.2.import.json"
+    }
+  }
+}

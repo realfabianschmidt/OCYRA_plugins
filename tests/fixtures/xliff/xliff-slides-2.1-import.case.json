@@ -1,0 +1,23 @@
+{
+  "name": "slides-2.1",
+  "operation": "import",
+  "request": {
+    "target": "document-tabular",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "slides-2.1.xlf",
+      "mediaType": "application/xliff+xml",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "slides-2.1.xlf"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "$json": "slides-2.1.import.json"
+    }
+  }
+}

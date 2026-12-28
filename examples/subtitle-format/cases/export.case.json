@@ -1,0 +1,35 @@
+{
+  "name": "the same file is written",
+  "operation": "export",
+  "request": {
+    "language": "en",
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "id": "line-1",
+            "startTime": "254016000000",
+            "endTime": "635040000000",
+            "text": "Hello\nworld"
+          },
+          {
+            "id": "line-2",
+            "startTime": "914457854016000",
+            "endTime": "914711616000000",
+            "text": "Second cue"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "data": {
+        "content": {
+          "$text": "sample.lines"
+        }
+      }
+    }
+  }
+}

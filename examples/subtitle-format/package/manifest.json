@@ -1,0 +1,35 @@
+{
+  "id": "example-subtitle-format",
+  "name": "Example subtitles",
+  "description": "An example for authors: reads and writes one subtitle per line, as start, end and text.",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "family": "format",
+  "role": "format",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "binary": false,
+  "capabilities": [],
+  "format": {
+    "target": "media-subtitle",
+    "directions": [
+      "import",
+      "export"
+    ],
+    "extensions": [
+      "lines"
+    ]
+  },
+  "limits": {
+    "maxBatchItems": 10000,
+    "maxInputBytes": 1048576,
+    "maxOutputBytes": 1048576,
+    "timeoutMs": 2000,
+    "memoryBytes": 33554432
+  },
+  "locales": {
+    "en": "locales/en.json"
+  }
+}

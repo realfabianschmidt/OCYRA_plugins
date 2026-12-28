@@ -1,0 +1,38 @@
+{
+  "name": "a safe and an unsafe suggestion",
+  "request": {
+    "profileId": "foundation-tidy",
+    "language": "en",
+    "items": [
+      {
+        "id": "a",
+        "text": "one  two"
+      },
+      {
+        "id": "b",
+        "text": "What??"
+      }
+    ]
+  },
+  "expect": {
+    "artifact": {
+      "profileId": "foundation-tidy",
+      "suggestions": [
+        {
+          "confidence": 10000,
+          "itemId": "a",
+          "reason": "Several spaces in a row.",
+          "safe": true,
+          "text": "one two"
+        },
+        {
+          "confidence": 6000,
+          "itemId": "b",
+          "reason": "A repeated punctuation mark.",
+          "safe": false,
+          "text": "What?"
+        }
+      ]
+    }
+  }
+}

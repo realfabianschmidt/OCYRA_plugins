@@ -1,0 +1,19 @@
+{
+  "name": "slides-2.1 is written again",
+  "operation": "export",
+  "request": {
+    "language": "fr",
+    "artifact": {
+      "$json": "slides-2.1.import.json"
+    }
+  },
+  "expect": {
+    "artifact": {
+      "data": {
+        "content": {
+          "$text": "slides-2.1.export.xlf"
+        }
+      }
+    }
+  }
+}

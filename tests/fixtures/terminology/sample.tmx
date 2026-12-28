@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4">
+  <header creationtool="format-plugin-tmx" creationtoolversion="1" segtype="block" o-tmf="none" adminlang="en" srclang="en" datatype="plaintext"/>
+  <body>
+    <tu srclang="en">
+      <tuv xml:lang="en"><seg>A &amp; B &lt;i&gt;</seg></tuv>
+      <tuv xml:lang="de"><seg> two
+lines	</seg></tuv>
+    </tu>
+  </body>
+</tmx>

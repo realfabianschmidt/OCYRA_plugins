@@ -1,0 +1,71 @@
+{
+  "name": "the texts of a small file",
+  "operation": "import",
+  "request": {
+    "target": "document-paged",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "xlsx-source.xlsx",
+      "mediaType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "data": {
+        "encoding": "base64",
+        "bytes_base64": {
+          "$base64": "xlsx-source.xlsx"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "document-paged",
+      "track": {
+        "sourceLanguage": "en",
+        "sourceSha256": "c9ec7603a393e2a972435f469c0608aa37a0c746718011bef3bf4e7e65c6192d",
+        "units": [
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 15,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "s1.A1"
+            },
+            "id": "s1.A1",
+            "source": "Ferry timetable"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 4,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "s1.A3"
+            },
+            "id": "s1.A3",
+            "source": "Pier"
+          },
+          {
+            "anchor": {
+              "runs": [
+                {
+                  "end": 4,
+                  "kind": "editable",
+                  "start": 0
+                }
+              ],
+              "story": "s1.A4"
+            },
+            "id": "s1.A4",
+            "source": "Pier"
+          }
+        ]
+      }
+    }
+  }
+}

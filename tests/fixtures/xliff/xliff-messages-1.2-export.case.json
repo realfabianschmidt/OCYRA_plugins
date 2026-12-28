@@ -1,0 +1,19 @@
+{
+  "name": "messages-1.2 is written again",
+  "operation": "export",
+  "request": {
+    "language": "de",
+    "artifact": {
+      "$json": "messages-1.2.import.json"
+    }
+  },
+  "expect": {
+    "artifact": {
+      "data": {
+        "content": {
+          "$text": "messages-1.2.export.xlf"
+        }
+      }
+    }
+  }
+}

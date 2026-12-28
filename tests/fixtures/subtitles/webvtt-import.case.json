@@ -1,0 +1,39 @@
+{
+  "name": "a file with styles and breaks",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.vtt",
+      "mediaType": "text/plain",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.vtt"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635040000000",
+            "id": "vtt-1",
+            "startTime": "254016000000",
+            "text": "<v Anna>Hello <i>world</i>"
+          },
+          {
+            "endTime": "914711616000000",
+            "id": "vtt-2",
+            "startTime": "914457854016000",
+            "text": "Second cue\ntwo lines"
+          }
+        ]
+      }
+    }
+  }
+}

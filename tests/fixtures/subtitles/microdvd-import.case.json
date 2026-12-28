@@ -1,0 +1,43 @@
+{
+  "name": "a file that counts in frames",
+  "operation": "import",
+  "request": {
+    "target": "media-subtitle",
+    "sourceLanguage": "en",
+    "file": {
+      "filename": "sample.sub",
+      "mediaType": "text/plain",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.sub"
+        }
+      }
+    },
+    "frameRate": {
+      "numerator": 24000,
+      "denominator": 1001
+    }
+  },
+  "expect": {
+    "artifact": {
+      "target": "media-subtitle",
+      "track": {
+        "subtitles": [
+          {
+            "endTime": "635675040000",
+            "id": "microdvd-1",
+            "startTime": "254270016000",
+            "text": "{y:i}Hello\nworld"
+          },
+          {
+            "endTime": "1017080064000",
+            "id": "microdvd-2",
+            "startTime": "762810048000",
+            "text": "Second {c:$0000FF}cue"
+          }
+        ]
+      }
+    }
+  }
+}

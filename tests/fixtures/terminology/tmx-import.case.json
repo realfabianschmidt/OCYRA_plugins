@@ -1,0 +1,33 @@
+{
+  "name": "the entry is read again",
+  "operation": "import",
+  "request": {
+    "target": "terminology",
+    "file": {
+      "filename": "sample.tmx",
+      "mediaType": "application/x-tmx+xml",
+      "data": {
+        "encoding": "text",
+        "content": {
+          "$text": "sample.tmx"
+        }
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "items": {
+        "entries": [
+          {
+            "sourceLanguage": "en",
+            "sourceText": "A & B <i>",
+            "targetLanguage": "de",
+            "targetText": " two\nlines\t"
+          }
+        ],
+        "resource": "memory"
+      },
+      "skipped": []
+    }
+  }
+}

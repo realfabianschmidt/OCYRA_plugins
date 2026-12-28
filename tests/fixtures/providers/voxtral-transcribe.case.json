@@ -1,0 +1,36 @@
+{
+  "name": "two speakers",
+  "request": {
+    "$json": "speech.request.json"
+  },
+  "http": [
+    {
+      "asks": {
+        "method": "POST",
+        "url": "https://api.mistral.ai/v1/audio/transcriptions",
+        "credential": "apiKey"
+      },
+      "body": {
+        "$json": "voxtral.response.json"
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "segments": [
+        {
+          "endTicks": "406425600000",
+          "speaker": "speaker_1",
+          "startTicks": "0",
+          "text": "Hello world."
+        },
+        {
+          "endTicks": "812851200000",
+          "speaker": "speaker_2",
+          "startTicks": "355622400000",
+          "text": "Hi there."
+        }
+      ]
+    }
+  }
+}
