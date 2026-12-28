@@ -1,0 +1,36 @@
+{
+  "name": "a lost code is an error",
+  "request": {
+    "sourceLanguage": "en",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "<b>Save",
+        "markup": [
+          {
+            "kind": "code",
+            "id": "1",
+            "label": "<b>"
+          },
+          {
+            "kind": "text",
+            "text": "Save"
+          }
+        ]
+      }
+    ]
+  },
+  "http": [
+    {
+      "body": {
+        "texts": [
+          "Sichern"
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "error": "provider_rejected"
+  }
+}

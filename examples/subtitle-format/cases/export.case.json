@@ -18,6 +18,12 @@
             "startTime": "914457854016000",
             "endTime": "914711616000000",
             "text": "Second cue"
+          },
+          {
+            "id": "line-3",
+            "startTime": "914965632000000",
+            "endTime": "915219648000000",
+            "text": " indented C:\\new"
           }
         ]
       }

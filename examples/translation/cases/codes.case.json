@@ -1,0 +1,87 @@
+{
+  "name": "inline codes come back in the order of the translation",
+  "request": {
+    "sourceLanguage": "en",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "Press <b>Save</b> & wait",
+        "markup": [
+          {
+            "kind": "text",
+            "text": "Press "
+          },
+          {
+            "kind": "code",
+            "id": "1",
+            "label": "<b>"
+          },
+          {
+            "kind": "text",
+            "text": "Save"
+          },
+          {
+            "kind": "code",
+            "id": "2",
+            "label": "</b>"
+          },
+          {
+            "kind": "text",
+            "text": " & wait"
+          }
+        ]
+      }
+    ]
+  },
+  "http": [
+    {
+      "asks": {
+        "body": {
+          "texts": [
+            "Press <0/>Save<1/> &amp; wait"
+          ]
+        }
+      },
+      "body": {
+        "texts": [
+          "Auf <0/>Sichern<1/> klicken &amp; warten"
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "targets": [
+        {
+          "unitId": "a",
+          "text": "Auf <b>Sichern</b> klicken & warten",
+          "markup": [
+            {
+              "kind": "text",
+              "text": "Auf "
+            },
+            {
+              "kind": "code",
+              "id": "1",
+              "label": "<b>"
+            },
+            {
+              "kind": "text",
+              "text": "Sichern"
+            },
+            {
+              "kind": "code",
+              "id": "2",
+              "label": "</b>"
+            },
+            {
+              "kind": "text",
+              "text": " klicken & warten"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
