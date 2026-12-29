@@ -1,7 +1,7 @@
 {
   "id": "format-plugin-xlsx",
   "name": "Excel",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "plugin_api_version": 1,
   "role": "format",
   "runtime": {
