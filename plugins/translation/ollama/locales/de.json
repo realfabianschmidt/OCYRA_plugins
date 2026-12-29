@@ -4,7 +4,7 @@
   "setting.model": "Modell (leer: eines der installierten)",
   "setting.formality": "Anrede",
   "setting.formality.default": "Wie der Text es nahelegt",
-  "setting.formality.formal": "Förmlich",
-  "setting.formality.informal": "Persönlich",
+  "setting.formality.formal": "Sie",
+  "setting.formality.informal": "Du",
   "setting.terminology": "Passende Begriffe verwenden"
 }

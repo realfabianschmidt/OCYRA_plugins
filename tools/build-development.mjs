@@ -49,7 +49,11 @@ function said(manifest, files) {
   const texts = {};
   for (const [locale, path] of Object.entries(manifest.locales)) {
     const { title, description } = JSON.parse(files.find((file) => file.path === path).bytes.toString('utf8'));
-    if (title && description) texts[locale] = { title, description };
+    // The limits of the app, which refuses a whole catalog for one text beyond them.
+    const fits = (value, bytes) => typeof value === 'string' && value.trim() && Buffer.byteLength(value) <= bytes;
+    if (title === undefined || description === undefined) continue;
+    if (!fits(title, 256) || /\p{Cc}/u.test(title) || !fits(description, 4096)) throw new Error(`catalog text: ${path}`);
+    texts[locale] = { title, description };
   }
   return Object.keys(texts).length ? { texts } : {};
 }

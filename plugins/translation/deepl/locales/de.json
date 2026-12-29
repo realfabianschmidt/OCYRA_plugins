@@ -7,9 +7,9 @@
   "setting.apiKey": "DeepL-API-Schlüssel",
   "setting.formality": "Anrede",
   "setting.formality.default": "DeepL entscheidet",
-  "setting.formality.prefer_more": "Förmlich, wo möglich",
-  "setting.formality.prefer_less": "Persönlich, wo möglich",
-  "setting.formality.more": "Immer förmlich",
-  "setting.formality.less": "Immer persönlich",
+  "setting.formality.prefer_more": "Sie, wo möglich",
+  "setting.formality.prefer_less": "Du, wo möglich",
+  "setting.formality.more": "Immer Sie",
+  "setting.formality.less": "Immer du",
   "setting.terminology": "Passende Begriffe als Anweisung mitsenden"
 }
