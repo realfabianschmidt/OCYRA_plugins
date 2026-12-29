@@ -24,14 +24,21 @@ async function send(host, request) {
   let response;
   try { response = await host.http(request); } catch { reject('provider_unavailable'); }
   if (!isObject(response) || !Number.isInteger(response.status) || typeof response.body !== 'string') reject('provider_rejected');
+  if (request.credential && (response.status === 401 || response.status === 403)) reject('key_refused');
   return response;
 }
 function parseBody(body) {
   try { return JSON.parse(body); } catch { return null; }
 }
-function answer(work) {
+// `check` is the plugin's own test: it gets the settings and never a text or a sound.
+function answer(work, check) {
   return async function run(request, host) {
     try {
+      if (request?.operation === 'test') {
+        if (!shape(request, ['operation', 'settings']) || !isObject(request.settings)) reject();
+        await check(request.settings, host);
+        return { status: 'ok', artifact: {} };
+      }
       return { status: 'ok', artifact: await work(request, host) };
     } catch (error) {
       if (error instanceof Rejection) return error.result;
@@ -156,23 +163,23 @@ function messages(request, items, terms) {
 // Security: Ollama can also pass a call on to its cloud. Such a model is never used here, because the
 // user was told that the texts stay on this computer.
 const isRemote = (model) => Boolean(model.remote_host || model.remote_model) || /(^|[:-])cloud$/.test(model.name);
-async function modelFor(request, host) {
+async function modelFor(settings, host) {
   const response = await send(host, { url: `${BASE}/api/tags`, method: 'GET' });
   if (response.status !== 200) reject(statusCode(response.status));
   const listed = parseBody(response.body)?.models;
   if (!Array.isArray(listed)) reject('provider_rejected');
   const usable = listed.filter((model) => isObject(model) && filled(model.name) && !isRemote(model)
     && (!Array.isArray(model.capabilities) || model.capabilities.includes('completion'))).map((model) => model.name);
-  const wanted = (request.settings.model ?? '').trim();
+  const wanted = (settings.model ?? '').trim();
   if (wanted) {
     const found = usable.find((name) => name === wanted || name === `${wanted}:latest`);
-    return found ?? reject('provider_rejected');
+    return found ?? reject('model_missing');
   }
   const rank = (name) => {
     const at = FAMILIES.findIndex((family) => name.startsWith(family));
     return at < 0 ? FAMILIES.length : at;
   };
-  return [...usable].sort((a, b) => rank(a) - rank(b))[0] ?? reject('provider_rejected');
+  return [...usable].sort((a, b) => rank(a) - rank(b))[0] ?? reject('model_missing');
 }
 
 // Ollama cuts a prompt that does not fit without a word, so the room is estimated high: 0.4 tokens for
@@ -230,7 +237,7 @@ async function translate(request, host) {
   });
   const terms = terminology ? (await host.terminology({ sourceLanguage: request.sourceLanguage,
     targetLanguage: request.targetLanguage })).terms : [];
-  const model = await modelFor(request, host);
+  const model = await modelFor(request.settings, host);
   const batches = [];
   let size = Infinity;
   for (const item of items) {
@@ -260,4 +267,5 @@ async function translate(request, host) {
   return { targets };
 }
 
-export default answer(translate);
+// Ollama answers and has the model. Loading it is left to the first text: that can take a minute.
+export default answer(translate, modelFor);

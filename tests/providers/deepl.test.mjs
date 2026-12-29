@@ -76,7 +76,7 @@ test('a lost, doubled, foreign or badly nested code fails the call and names the
 test('HTTP errors, unreachable and malformed answers become closed codes without content', async () => {
   const unit = { id: 'a', source: 'SECRET-TEXT' };
   const run1 = (response) => run(one(unit), host([response]));
-  for (const [status, code] of [[400, 'unsupported_input'], [403, 'provider_rejected'], [404, 'provider_rejected'],
+  for (const [status, code] of [[400, 'unsupported_input'], [403, 'key_refused'], [404, 'provider_rejected'],
     [413, 'unsupported_input'], [429, 'provider_unavailable'], [456, 'provider_rejected'], [500, 'provider_unavailable'],
     [529, 'provider_unavailable'], [302, 'provider_rejected']]) {
     const result = await run1({ status, body: { message: 'sk-test SECRET-TEXT' } });

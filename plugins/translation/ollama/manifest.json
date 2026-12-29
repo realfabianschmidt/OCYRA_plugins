@@ -1,13 +1,14 @@
 {
   "id": "translation-plugin-ollama",
   "name": "Ollama",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "plugin_api_version": 1,
   "role": "translation",
   "runtime": {
     "mode": "quickjs"
   },
   "entry": "handler.js",
+  "testable": true,
   "capabilities": [
     {
       "kind": "host.local",

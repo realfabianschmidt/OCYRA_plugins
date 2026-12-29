@@ -1,0 +1,22 @@
+{
+  "operation": "test",
+  "request": {
+    "settings": {
+      "model": "other"
+    }
+  },
+  "http": [
+    {
+      "body": {
+        "models": [
+          {
+            "name": "qwen3:8b"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "error": "model_missing"
+  }
+}

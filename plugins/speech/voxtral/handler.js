@@ -24,14 +24,21 @@ async function send(host, request) {
   let response;
   try { response = await host.http(request); } catch { reject('provider_unavailable'); }
   if (!isObject(response) || !Number.isInteger(response.status) || typeof response.body !== 'string') reject('provider_rejected');
+  if (request.credential && (response.status === 401 || response.status === 403)) reject('key_refused');
   return response;
 }
 function parseBody(body) {
   try { return JSON.parse(body); } catch { return null; }
 }
-function answer(work) {
+// `check` is the plugin's own test: it gets the settings and never a text or a sound.
+function answer(work, check) {
   return async function run(request, host) {
     try {
+      if (request?.operation === 'test') {
+        if (!shape(request, ['operation', 'settings']) || !isObject(request.settings)) reject();
+        await check(request.settings, host);
+        return { status: 'ok', artifact: {} };
+      }
       return { status: 'ok', artifact: await work(request, host) };
     } catch (error) {
       if (error instanceof Rejection) return error.result;
@@ -99,6 +106,7 @@ function segmentsOf(request, segments, words = []) {
 // Mistral, POST /v1/audio/transcriptions with Voxtral Transcribe 3: segment times and speaker
 // labels, no word times.
 const URL_TRANSCRIPTIONS = 'https://api.mistral.ai/v1/audio/transcriptions';
+const URL_MODELS = 'https://api.mistral.ai/v1/models';
 const MODELS = ['voxtral-mini-transcribe-3', 'voxtral-small-transcribe-3'];
 const LANGUAGES = ('ar bn bg my yue ca zh cs da nl en et tl fi fr de el gu hi hu is id it ja kn km ko lv lt lb mk ms '
   + 'ml mt mr no or fa pl pt pa ro ru sr sk sl es sv ta te th tr uk vi').split(' ');
@@ -146,4 +154,11 @@ async function transcribe(request, host) {
   return { ...(detected ? { language: detected } : {}), segments };
 }
 
-export default answer(transcribe);
+// The list of models costs nothing. The key has to open it; what it names is not read as a promise.
+async function check(settings, host) {
+  const response = await send(host, { url: URL_MODELS, method: 'GET', credential: 'apiKey' });
+  if (response.status !== 200) reject(statusCode(response.status));
+  if (!Array.isArray(parseBody(response.body)?.data)) reject('provider_rejected');
+}
+
+export default answer(transcribe, check);

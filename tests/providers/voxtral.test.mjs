@@ -37,7 +37,7 @@ test('small model, no diarization, detection, aliases and at most 100 terms', as
 
 test('HTTP errors, unreachable and malformed answers become closed codes without content', async () => {
   const call = (response) => run(request({ terms: ['SECRET-TEXT'] }), host([response]));
-  for (const [status, code, expected] of [[401, null, 'provider_rejected'], [402, '2300', 'provider_rejected'],
+  for (const [status, code, expected] of [[401, null, 'key_refused'], [402, '2300', 'provider_rejected'],
     [429, '1300', 'provider_unavailable'], [429, '2313', 'provider_rejected'], [400, null, 'unsupported_input'],
     [413, null, 'unsupported_input'], [422, null, 'unsupported_input'], [500, null, 'provider_unavailable'],
     [504, null, 'provider_unavailable']]) {

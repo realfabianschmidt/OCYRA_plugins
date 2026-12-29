@@ -1,0 +1,19 @@
+{
+  "operation": "test",
+  "request": {
+    "settings": {
+      "port": "8178"
+    }
+  },
+  "http": [
+    {
+      "asks": {
+        "url": "http://127.0.0.1:8178/"
+      },
+      "body": "<title>Whisper.cpp Server</title>"
+    }
+  ],
+  "expect": {
+    "artifact": {}
+  }
+}

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 // Mirrors the Rust PluginManifestV1 rules for a provider package, as tests/formats/packages.test.mjs
 // does for format packages.
-const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'capabilities', 'limits',
+const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'testable', 'capabilities', 'limits',
   'description', 'family', 'settings_schema', 'audioInput', 'locales'];
 const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
 const REACH = {

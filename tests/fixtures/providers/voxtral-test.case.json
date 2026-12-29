@@ -1,0 +1,16 @@
+{
+  "operation": "test",
+  "http": [
+    {
+      "asks": {
+        "url": "https://api.mistral.ai/v1/models",
+        "credential": "apiKey"
+      },
+      "status": 401,
+      "body": {}
+    }
+  ],
+  "expect": {
+    "error": "key_refused"
+  }
+}

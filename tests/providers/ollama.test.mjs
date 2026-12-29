@@ -42,9 +42,9 @@ test('a model of the cloud is never used, a chosen one is taken as it is, else t
   assert.equal(await used([cloud, passed, embedding, 'zeta:1b', 'llama3.2:3b', 'qwen2.5:7b']), 'qwen2.5:7b');
   assert.equal(await used(['zeta:1b']), 'zeta:1b');
   assert.equal(await used(['zeta:latest', 'qwen3:8b'], ' zeta '), 'zeta:latest');
-  assert.equal(await used([cloud, passed, embedding]), 'provider_rejected');
+  assert.equal(await used([cloud, passed, embedding]), 'model_missing');
   for (const name of ['mine', cloud.name, 'missing', embedding.name])
-    assert.equal(await used([cloud, passed, embedding, 'qwen3:8b'], name), 'provider_rejected', name);
+    assert.equal(await used([cloud, passed, embedding, 'qwen3:8b'], name), 'model_missing', name);
 });
 
 test('codes and placeholders come back whole, after a second try alone, and never foreign', async () => {

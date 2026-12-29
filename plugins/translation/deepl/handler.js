@@ -24,14 +24,21 @@ async function send(host, request) {
   let response;
   try { response = await host.http(request); } catch { reject('provider_unavailable'); }
   if (!isObject(response) || !Number.isInteger(response.status) || typeof response.body !== 'string') reject('provider_rejected');
+  if (request.credential && (response.status === 401 || response.status === 403)) reject('key_refused');
   return response;
 }
 function parseBody(body) {
   try { return JSON.parse(body); } catch { return null; }
 }
-function answer(work) {
+// `check` is the plugin's own test: it gets the settings and never a text or a sound.
+function answer(work, check) {
   return async function run(request, host) {
     try {
+      if (request?.operation === 'test') {
+        if (!shape(request, ['operation', 'settings']) || !isObject(request.settings)) reject();
+        await check(request.settings, host);
+        return { status: 'ok', artifact: {} };
+      }
       return { status: 'ok', artifact: await work(request, host) };
     } catch (error) {
       if (error instanceof Rejection) return error.result;
@@ -265,4 +272,13 @@ async function translate(request, host) {
   return { targets };
 }
 
-export default answer(translate);
+// The usage of the key costs nothing and says both: whether the plan knows the key, and whether anything is left.
+async function check({ plan = 'free' }, host) {
+  if (!Object.hasOwn(HOSTS, plan)) reject();
+  const response = await send(host, { url: `${HOSTS[plan]}/v2/usage`, method: 'GET', credential: 'apiKey' });
+  if (response.status !== 200) reject(statusCode(response.status));
+  const usage = parseBody(response.body);
+  if (!isObject(usage) || usage.character_count >= usage.character_limit) reject('provider_rejected');
+}
+
+export default answer(translate, check);

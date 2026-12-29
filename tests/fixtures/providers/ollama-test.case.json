@@ -1,0 +1,26 @@
+{
+  "operation": "test",
+  "request": {
+    "settings": {
+      "model": "qwen3:8b"
+    }
+  },
+  "http": [
+    {
+      "asks": {
+        "url": "http://127.0.0.1:11434/api/tags",
+        "method": "GET"
+      },
+      "body": {
+        "models": [
+          {
+            "name": "qwen3:8b"
+          }
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {}
+  }
+}

@@ -24,14 +24,21 @@ async function send(host, request) {
   let response;
   try { response = await host.http(request); } catch { reject('provider_unavailable'); }
   if (!isObject(response) || !Number.isInteger(response.status) || typeof response.body !== 'string') reject('provider_rejected');
+  if (request.credential && (response.status === 401 || response.status === 403)) reject('key_refused');
   return response;
 }
 function parseBody(body) {
   try { return JSON.parse(body); } catch { return null; }
 }
-function answer(work) {
+// `check` is the plugin's own test: it gets the settings and never a text or a sound.
+function answer(work, check) {
   return async function run(request, host) {
     try {
+      if (request?.operation === 'test') {
+        if (!shape(request, ['operation', 'settings']) || !isObject(request.settings)) reject();
+        await check(request.settings, host);
+        return { status: 'ok', artifact: {} };
+      }
       return { status: 'ok', artifact: await work(request, host) };
     } catch (error) {
       if (error instanceof Rejection) return error.result;
@@ -164,4 +171,16 @@ async function transcribe(request, host) {
   return { segments: segmentsOf(request, spans, words) };
 }
 
-export default answer(transcribe);
+// Something else often listens on 8080, so the server has to say who it is: its page names whisper, and
+// newer ones answer /health, with 503 while the model is still loading.
+async function check({ port = PORTS[0] }, host) {
+  if (!PORTS.includes(port)) reject();
+  const ask = (path) => send(host, { url: `http://127.0.0.1:${port}${path}`, method: 'GET' });
+  const page = await ask('/');
+  if (page.status === 200 && /whisper/i.test(page.body)) return;
+  const health = await ask('/health');
+  if (health.status === 503) reject('provider_unavailable');
+  if (health.status !== 200 || parseBody(health.body)?.status !== 'ok') reject('provider_rejected');
+}
+
+export default answer(transcribe, check);

@@ -1,0 +1,19 @@
+{
+  "operation": "test",
+  "http": [
+    {
+      "asks": {
+        "url": "https://api-free.deepl.com/v2/usage",
+        "method": "GET",
+        "credential": "apiKey"
+      },
+      "body": {
+        "character_count": 1,
+        "character_limit": 500000
+      }
+    }
+  ],
+  "expect": {
+    "artifact": {}
+  }
+}
