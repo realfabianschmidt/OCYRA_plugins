@@ -1,7 +1,7 @@
 // Lays the translation over the old text in the font Rust sent. The old text stays in the file
 // underneath: this is an overlay, never a redaction. Nothing is shrunk, moved or cut to fit.
 import fontkit from '@pdf-lib/fontkit';
-import { beginText, closePath, cmyk, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
+import { PDFHexString, beginText, closePath, cmyk, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
   rgb, setFillingColor, setFontAndSize, setTextMatrix, showText } from 'pdf-lib';
 import { at, invert, multiply } from './page.js';
 import { placeOf } from './units.js';
@@ -12,15 +12,18 @@ const colour = (value) => {
 };
 
 // Words fill the old lines. A longer text goes on below them; one single line goes on to the right.
+// `measure` is only asked for single words and the space: laying out a line takes an interpreter long.
 export function wrap(text, rooms, measure) {
   // One old line and the room below it: a heading or a cell stays one line.
   if (rooms.length === 2) return [text.replace(/\s+/g, ' ').trim()];
   const out = [];
   for (const paragraph of text.split(/\r?\n/)) {
-    let line = '';
+    let line = '', used = 0;
     for (const word of paragraph.split(/[ \t]+/).filter(Boolean)) {
-      const longer = line ? line + ' ' + word : word;
-      if (line && measure(longer) > (rooms[out.length] ?? rooms.at(-1))) { out.push(line); line = word; } else line = longer;
+      const own = measure(word), longer = used + measure(' ') + own;
+      if (line && longer > (rooms[out.length] ?? rooms.at(-1))) { out.push(line); line = word; used = own; }
+      else if (line) { line += ' ' + word; used = longer; }
+      else { line = word; used = own; }
     }
     out.push(line);
   }
@@ -30,6 +33,12 @@ export function wrap(text, rooms, measure) {
 // Marks that only steer a line are not letters. A joiner shapes the text, so it stays if the font has it.
 const visible = (text, font) => text.replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]/g,
   (mark) => (/[\u200C\u200D]/.test(mark) && font.embedder.font.hasGlyphForCodePoint(mark.codePointAt(0)) ? mark : ''));
+
+// A document says the same words again and again, and no letter changes for the word next to it.
+const once = (work) => {
+  const known = new Map();
+  return (text) => { if (!known.has(text)) known.set(text, work(text)); return known.get(text); };
+};
 
 export async function draw(doc, jobs, fonts) {
   doc.registerFontkit(fontkit);
@@ -41,6 +50,9 @@ export async function draw(doc, jobs, fonts) {
     // fontkit cannot write a subset without any glyph, as for a text the font does not cover at all.
     embedded.at(-1).encodeText(' .');
   }
+  const widths = embedded.map((font) => once((word) => font.widthOfTextAtSize(word, 1000)));
+  const codes = embedded.map((font) => once((word) => font.encodeText(word).asString()));
+  const encode = (chosen, line) => PDFHexString.of(line.split(' ').map(codes[chosen]).join(codes[chosen](' ')));
   const pages = doc.getPages();
   const byPage = new Map();
   for (const job of jobs) byPage.set(job.unit.page, [...(byPage.get(job.unit.page) ?? []), job]);
@@ -56,7 +68,7 @@ export async function draw(doc, jobs, fonts) {
         covers.push(moveTo(...a), lineTo(...b), lineTo(...c), lineTo(...d), closePath(), fill());
       }
       const lines = wrap(visible(text, font), [...unit.slots.map((slot) => slot.room), unit.room].map((room) => room + 0.01),
-        (line) => font.widthOfTextAtSize(line, unit.size));
+        (word) => widths[chosen](word) * unit.size / 1000);
       texts.push(setFillingColor(colour(unit.colour)));
       const [ox, oy] = placeOf(unit, 0, 0), [ux, uy] = placeOf(unit, 1, 0), [vx, vy] = placeOf(unit, 0, -1);
       const turn = multiply(home, [ux - ox, uy - oy, vx - ox, vy - oy, 0, 0]);
@@ -68,7 +80,7 @@ export async function draw(doc, jobs, fonts) {
         const scale = Math.hypot(turn[0], turn[1]);
         const m = turn.slice(0, 4).map((n) => Math.round((n / scale) * 1e6) / 1e6);
         texts.push(beginText(), setFontAndSize(names.get(chosen), Math.round(unit.size * scale * 1000) / 1000),
-          setTextMatrix(m[0], m[1], m[2], m[3], x, y), showText(font.encodeText(line)), endText());
+          setTextMatrix(m[0], m[1], m[2], m[3], x, y), showText(encode(chosen, line)), endText());
       });
     }
     // Every cover goes first, so none can hide a translation next to it.
