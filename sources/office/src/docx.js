@@ -93,8 +93,12 @@ function flowOf(source, notes) {
 }
 
 function read(bytes) {
-  const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
-  const source = xmlPart(archive, name), units = [];
+  const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`), source = xmlPart(archive, name);
+  return { archive, name, source, signed, units: paragraphs(source, signed) };
+}
+
+function paragraphs(source, signed) {
+  const units = [];
   let count = 0, open = null, run = null, fields = 0, instructions = '';
   /** Notes what stands next in the paragraph. All of a field is one thing. */
   const note = (what) => {
@@ -112,7 +116,7 @@ function read(bytes) {
       case 'document': return kind === 'w:body' ? 'blocks' : 'skip';
       case 'blocks':
         if (kind === 'w:p') {
-          open = { id: `p${++count}`, element, pieces: [], notes: [], locked: signed || parent.bound || fields > 0 };
+          open = { id: `p${++count}`, element, pieces: [], notes: [], runs: new Set(), locked: signed || parent.bound || fields > 0 };
           open.firm = open.locked;
           return 'paragraph';
         }
@@ -123,7 +127,7 @@ function read(bytes) {
         if (kind.endsWith(':dataBinding')) { if (open) open.locked = open.firm = true; else element.control.bound = true; }
         return 'control';
       case 'paragraph':
-        if (kind === 'w:r') { run = { element, style: '', format: '', properties: [], hidden: false, silent: [] }; return 'run'; }
+        if (kind === 'w:r') { run = { element, style: '', format: '', properties: [], hidden: false, silent: [], children: [] }; return 'run'; }
         if (kind === 'w:pPr') { open.head = element; return 'format'; }
         if (kind === 'w:sdtPr') return 'control';
         if (FIRM.has(kind)) open.firm = true;
@@ -151,6 +155,8 @@ function read(bytes) {
         if (GONE.has(kind)) open.locked = open.firm = true;
         return 'format';
       case 'style':
+        run.sheet = parent;
+        run.children.push(element);
         // Only what holds now: a tracked change repeats the old formatting inside it.
         if (kind === 'w:vanish' && !off(attribute(element, 'w:val'))) run.hidden = true;
         // Two runs may not share one tracked change, and words that move would.
@@ -159,7 +165,7 @@ function read(bytes) {
         else run.properties.push(`${kind === 'w:vertAlign' ? attribute(element, 'w:val') : kind.slice(2)} ${element.raw}`);
         return 'skip';
       case 'run': {
-        if (kind === 'w:rPr') return 'style';
+        if (kind === 'w:rPr') { run.sheet = element; return 'style'; }
         if (kind === 'w:t') return 'text';
         if (kind === 'w:instrText') { note({ element, run }); return 'instruction'; }
         if (kind === 'w:fldChar') {
@@ -196,6 +202,7 @@ function read(bytes) {
   const add = (element, text, sign) => {
     if (run.hidden || open.field) note({ element, run, hidden: run.hidden });
     else if (text) note({ text, run, tag: element.tag });
+    if (!run.hidden && !open.field && !open.mute && !sign && /\S/.test(text)) open.runs.add(run);
     if (!run.hidden) open.pieces.push({ text, sign, style: run.style, hold: element.hold, start: element.start, end: element.end, tag: element.tag });
   };
   scan(source, SPACES, {
@@ -229,14 +236,14 @@ function read(bytes) {
         const flow = unit && !open.firm && !open.field ? flowOf(source, open.notes) : undefined;
         const codes = flow && !flow.some((event) => event.torn) ? codesOf(flow) : undefined;
         if (codes) Object.assign(unit, { codes: { ...codes, start: head?.end ?? element.inner, end: element.close }, markup: codes.markup, shown: textOf(codes.markup) });
-        if (unit) units.push(unit);
+        if (unit) units.push(Object.assign(unit, { runs: open.runs }));
         open = null;
       }
     },
   });
   const named = new Set(instructions.split(/[\s"]+/));
   for (const unit of units) unit.locked ||= unit.names.some((name) => named.has(name));
-  return { archive, name, source, units };
+  return units;
 }
 
 /** Plain text as Word writes it: breaks, tabs and hyphens are elements of their own. */
@@ -249,14 +256,38 @@ function render(text, tag) {
   }).join('');
 }
 
-function write({ archive, name, source }, edits) {
+/** Which attribute of Word's names the language of this one's letters. */
+const EAST = /^(?:zh|ja|ko)(?:-|$)/i, RIGHT = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr)(?:-|$)/i;
+const nameOf = (language) => (EAST.test(language) ? 'eastAsia' : RIGHT.test(language) ? 'bidi' : 'val');
+/** What Word wants behind the language of a run. Anything of another vocabulary comes later still. */
+const LATER = set('eastAsianLayout specVanish oMath rPrChange');
+
+/** The one change that lets a run name the language of its new words. */
+function speaking(source, { element, sheet, children }, language) {
+  const prefix = prefixOf(element.tag), what = nameOf(language), attributed = `${prefix}${what}="${language}"`;
+  const mark = `<${prefix}lang ${attributed}/>`;
+  if (!sheet) return { start: element.inner, end: element.inner, text: `<${prefix}rPr>${mark}</${prefix}rPr>` };
+  if (sheet.empty) return { start: sheet.start, end: sheet.end, text: `<${sheet.tag}>${mark}</${sheet.tag}>` };
+  const own = children.find((child) => child.name === 'w:lang');
+  if (!own) {
+    const at = children.find((child) => LATER.has(child.name) || !child.name.startsWith('w:'))?.start ?? sheet.close;
+    return { start: at, end: at, text: mark };
+  }
+  const tag = source.slice(own.start, own.inner), old = new RegExp(`(\\s)(?:[^\\s=:]+:)?${what}\\s*=\\s*(?:"[^"]*"|'[^']*')`);
+  return { start: own.start, end: own.inner, text: old.test(tag) ? tag.replace(old, `$1${attributed}`) : tag.replace(/\s*\/?>$/, (end) => ` ${attributed}${end.trim()}`) };
+}
+
+function write({ archive, name, source, signed }, edits, language) {
   const changes = edits.flatMap((edit) => {
     if (!legalText(edit.text)) refuse('invalid_input', { item: edit.item });
     if (!edit.markup) return changesOf(edit, render);
     const { codes } = edit.unit, text = compose(codes, edit.markup, render);
     return [{ start: codes.start, end: codes.end, text: text ?? refuse('unsupported_input', { item: edit.item }) }];
   });
-  return replace(archive, new Map([[name, toBytes(splice(source, changes))]]));
+  const written = splice(source, changes), edited = new Set(edits.map((edit) => edit.unit.id));
+  const spoken = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(language) ? paragraphs(written, signed).filter((unit) => edited.has(unit.id))
+    .flatMap((unit) => [...unit.runs].map((run) => speaking(written, run, language))) : [];
+  return replace(archive, new Map([[name, toBytes(splice(written, spoken))]]));
 }
 
 export default plugin({ mediaType: MEDIA_TYPE, read, write });

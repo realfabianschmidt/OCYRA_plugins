@@ -21,7 +21,7 @@ export function plugin({ mediaType, read, write }) {
       units: units.map((unit) => ({ id: unit.id, source: unit.shown ?? unit.text, anchor: { story: unit.id, runs: runsOf(unit) },
         ...(unit.markup && { markup: unit.markup }) })) } };
   };
-  const exportFile = ({ artifact, write: job }) => {
+  const exportFile = ({ artifact, language, write: job }) => {
     if (artifact?.target !== 'document-paged') refuse('invalid_input');
     const bytes = file(job.original), document = read(bytes);
     const units = new Map(document.units.map((unit) => [unit.id, unit]));
@@ -47,7 +47,7 @@ export function plugin({ mediaType, read, write }) {
       const used = slices.map(([start, end], run) => ({ id, story: id, run, start, end })).filter(({ start, end }) => end > start);
       ranges.push(...(stored.markup ? [{ id, story: id, run: 0, start: 0, end: text.length }] : used.length ? used : [{ id, story: id, run: 0, start: 0, end: 0 }]));
     });
-    const output = edits.length ? write(document, edits) : bytes;
+    const output = edits.length ? write(document, edits, language ?? '') : bytes;
     return { revision: job.revision, sourceSha256: artifact.track.sourceSha256, outputSha256: sha256(output),
       file: { filename: job.original.filename, mediaType, data: { encoding: 'base64', bytes_base64: encode(output) } }, ranges };
   };

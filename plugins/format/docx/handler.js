@@ -1,5 +1,5 @@
 // Generated from sources/office by build.mjs. Contains fflate: see NOTICES.txt.
-// sources/office/src/codes.js
+// src/codes.js
 /** A formatting of a mere space that one can see. */
 var SEEN = /<(?:[^\s/>:]+:)?(?:u|strike|dstrike|highlight|shd|bdr|em|effect|rStyle)[\s/>]/;
 var LABELS = {
@@ -226,7 +226,7 @@ function compose({ samples, things, base, before, after }, markup, render) {
 	}
 	return [...out, ...after.map(written)].join("");
 }
-// sources/office/node_modules/fflate/esm/browser.js
+// node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16$1 = Uint16Array;
 var i32 = Int32Array;
@@ -867,7 +867,7 @@ var td = typeof TextDecoder != "undefined" && /*#__PURE__*/ new TextDecoder();
 try {
 	td.decode(et, { stream: true });
 } catch (e) {}
-// sources/office/src/refusal.js
+// src/refusal.js
 var Refusal = class extends Error {
 	constructor(code, location) {
 		super(code);
@@ -878,7 +878,7 @@ var Refusal = class extends Error {
 var refuse = (code = "unsupported_input", location) => {
 	throw new Refusal(code, location);
 };
-// sources/office/src/zip.js
+// src/zip.js
 var MAX_MEMBERS = 4096;
 /** Everything the archive says it holds, and one part that is read. */
 var MAX_EXPANDED = 268435456;
@@ -1000,7 +1000,7 @@ function replace(archive, parts) {
 	}
 	return out;
 }
-// sources/office/src/xml.js
+// src/xml.js
 var NAME = "[^\\s/>=<\"'&!?]+";
 var OPEN = new RegExp(`<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:"[^"<]*"|'[^'<]*'))*)\\s*(/?)>`, "y");
 var CLOSE = new RegExp(`</(${NAME})\\s*>`, "y");
@@ -1169,7 +1169,7 @@ function scan(source, spaces, { enter, leave, text }) {
 	}
 	if (stack.length || !root) refuse();
 }
-// sources/office/src/package.js
+// src/package.js
 var SPACES$1 = {
 	"http://schemas.openxmlformats.org/package/2006/content-types": "types",
 	"http://schemas.openxmlformats.org/package/2006/relationships": "rels"
@@ -1208,7 +1208,7 @@ function openPackage(bytes, mainType) {
 		signed: names.some((entry) => /^_xmlsignatures\//i.test(entry))
 	};
 }
-// sources/office/src/pieces.js
+// src/pieces.js
 /**
 * Pieces in one formatting are one group, however often the program cut them. A mark between two pieces
 * (a picture, the end of a comment) parts them, so no text has to cross it to stay with its neighbour.
@@ -1299,22 +1299,24 @@ function splice(source, changes, from = 0, to = source.length) {
 	return parts.join("") + source.slice(at, to);
 }
 var prefixOf = (tag) => tag.includes(":") ? tag.slice(0, tag.indexOf(":") + 1) : "";
-// sources/pdf/src/bytes.js
+// ../pdf/src/bytes.js
 var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 var DIGIT = (/* @__PURE__ */ new Uint8Array(128)).fill(255);
 for (let i = 0; i < 64; i++) DIGIT[ALPHABET.charCodeAt(i)] = i;
 function decode(value) {
 	const pad = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0, end = value.length - pad;
-	const bytes = new Uint8Array(value.length / 4 * 3 - pad);
-	let bits = 0, n = 0, at = 0;
-	for (let i = 0; i < end; i++) {
-		bits = bits << 6 | DIGIT[value.charCodeAt(i)];
-		n += 6;
-		if (n >= 8) {
-			n -= 8;
-			bytes[at++] = bits >> n;
-			bits &= (1 << n) - 1;
-		}
+	const bytes = new Uint8Array(value.length / 4 * 3 - pad), digit = DIGIT, whole = end - end % 4;
+	let at = 0;
+	for (let i = 0; i < whole; i += 4) {
+		const four = digit[value.charCodeAt(i)] << 18 | digit[value.charCodeAt(i + 1)] << 12 | digit[value.charCodeAt(i + 2)] << 6 | digit[value.charCodeAt(i + 3)];
+		bytes[at++] = four >> 16;
+		bytes[at++] = four >> 8;
+		bytes[at++] = four;
+	}
+	if (whole < end) {
+		const last = digit[value.charCodeAt(whole)] << 18 | digit[value.charCodeAt(whole + 1)] << 12 | (whole + 2 < end ? digit[value.charCodeAt(whole + 2)] << 6 : 0);
+		bytes[at++] = last >> 16;
+		if (whole + 2 < end) bytes[at++] = last >> 8;
 	}
 	return bytes;
 }
@@ -1348,15 +1350,20 @@ function sha256(bytes) {
 	const bits = new DataView(tail.buffer);
 	bits.setUint32(tail.length - 8, Math.floor(bytes.length / 536870912));
 	bits.setUint32(tail.length - 4, bytes.length * 8 >>> 0);
-	const block = (data, at) => {
-		for (let i = 0; i < 16; i++, at += 4) w[i] = data[at] << 24 | data[at + 1] << 16 | data[at + 2] << 8 | data[at + 3];
-		for (let i = 16; i < 64; i++) {
-			const x = w[i - 15], y = w[i - 2];
-			w[i] = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10);
-		}
-		let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], l = h[7];
+	let h0 = h[0], h1 = h[1], h2 = h[2], h3 = h[3], h4 = h[4], h5 = h[5], h6 = h[6], h7 = h[7];
+	for (const [data, end] of [[bytes, full], [tail, tail.length]]) for (let at = 0; at < end;) {
+		let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, l = h7;
 		for (let i = 0; i < 64; i++) {
-			const s = l + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (g ^ e & (f ^ g)) + k[i] + w[i] | 0;
+			let word;
+			if (i < 16) {
+				word = data[at] << 24 | data[at + 1] << 16 | data[at + 2] << 8 | data[at + 3];
+				at += 4;
+			} else {
+				const x = w[i - 15], y = w[i - 2];
+				word = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10) | 0;
+			}
+			w[i] = word;
+			const s = l + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (g ^ e & (f ^ g)) + k[i] + word | 0;
 			const t = s + ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b | c & (a | b)) | 0;
 			l = g;
 			g = f;
@@ -1367,20 +1374,27 @@ function sha256(bytes) {
 			b = a;
 			a = t;
 		}
-		h[0] += a;
-		h[1] += b;
-		h[2] += c;
-		h[3] += d;
-		h[4] += e;
-		h[5] += f;
-		h[6] += g;
-		h[7] += l;
-	};
-	for (let at = 0; at < full; at += 64) block(bytes, at);
-	for (let at = 0; at < tail.length; at += 64) block(tail, at);
-	return Array.from(h, (part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
+		h0 = h0 + a | 0;
+		h1 = h1 + b | 0;
+		h2 = h2 + c | 0;
+		h3 = h3 + d | 0;
+		h4 = h4 + e | 0;
+		h5 = h5 + f | 0;
+		h6 = h6 + g | 0;
+		h7 = h7 + l | 0;
+	}
+	return [
+		h0,
+		h1,
+		h2,
+		h3,
+		h4,
+		h5,
+		h6,
+		h7
+	].map((part) => (part >>> 0).toString(16).padStart(8, "0")).join("");
 }
-// sources/office/src/host.js
+// src/host.js
 var MAX_UNITS = 4096;
 var file = ({ data }) => data?.encoding === "base64" ? decode(data.bytes_base64) : refuse("invalid_input");
 var textOf = (markup) => markup.map((token) => token.text ?? token.label).join("");
@@ -1426,7 +1440,7 @@ function plugin({ mediaType, read, write }) {
 			}
 		};
 	};
-	const exportFile = ({ artifact, write: job }) => {
+	const exportFile = ({ artifact, language, write: job }) => {
 		if (artifact?.target !== "document-paged") refuse("invalid_input");
 		const bytes = file(job.original), document = read(bytes);
 		const units = new Map(document.units.map((unit) => [unit.id, unit]));
@@ -1482,7 +1496,7 @@ function plugin({ mediaType, read, write }) {
 				end: 0
 			}]);
 		});
-		const output = edits.length ? write(document, edits) : bytes;
+		const output = edits.length ? write(document, edits, language ?? "") : bytes;
 		return {
 			revision: job.revision,
 			sourceSha256: artifact.track.sourceSha256,
@@ -1516,7 +1530,7 @@ function plugin({ mediaType, read, write }) {
 		}
 	};
 }
-// sources/office/src/docx.js
+// src/docx.js
 var MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 var SPACES = {
 	"http://schemas.openxmlformats.org/wordprocessingml/2006/main": "w",
@@ -1649,8 +1663,17 @@ function flowOf(source, notes) {
 	});
 }
 function read(bytes) {
-	const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`);
-	const source = xmlPart(archive, name), units = [];
+	const { archive, name, signed } = openPackage(bytes, `${MEDIA_TYPE}.main+xml`), source = xmlPart(archive, name);
+	return {
+		archive,
+		name,
+		source,
+		signed,
+		units: paragraphs(source, signed)
+	};
+}
+function paragraphs(source, signed) {
+	const units = [];
 	let count = 0, open = null, run = null, fields = 0, instructions = "";
 	/** Notes what stands next in the paragraph. All of a field is one thing. */
 	const note = (what) => {
@@ -1682,6 +1705,7 @@ function read(bytes) {
 						element,
 						pieces: [],
 						notes: [],
+						runs: /* @__PURE__ */ new Set(),
 						locked: signed || parent.bound || fields > 0
 					};
 					open.firm = open.locked;
@@ -1703,7 +1727,8 @@ function read(bytes) {
 						format: "",
 						properties: [],
 						hidden: false,
-						silent: []
+						silent: [],
+						children: []
 					};
 					return "run";
 				}
@@ -1751,13 +1776,18 @@ function read(bytes) {
 				if (GONE.has(kind)) open.locked = open.firm = true;
 				return "format";
 			case "style":
+				run.sheet = parent;
+				run.children.push(element);
 				if (kind === "w:vanish" && !off(attribute(element, "w:val"))) run.hidden = true;
 				if (kind === "w:rPrChange") open.firm = true;
 				if (SILENT.has(kind)) run.silent.push(element);
 				else run.properties.push(`${kind === "w:vertAlign" ? attribute(element, "w:val") : kind.slice(2)} ${element.raw}`);
 				return "skip";
 			case "run": {
-				if (kind === "w:rPr") return "style";
+				if (kind === "w:rPr") {
+					run.sheet = element;
+					return "style";
+				}
 				if (kind === "w:t") return "text";
 				if (kind === "w:instrText") {
 					note({
@@ -1817,6 +1847,7 @@ function read(bytes) {
 			run,
 			tag: element.tag
 		});
+		if (!run.hidden && !open.field && !open.mute && !sign && /\S/.test(text)) open.runs.add(run);
 		if (!run.hidden) open.pieces.push({
 			text,
 			sign,
@@ -1872,19 +1903,14 @@ function read(bytes) {
 					markup: codes.markup,
 					shown: textOf(codes.markup)
 				});
-				if (unit) units.push(unit);
+				if (unit) units.push(Object.assign(unit, { runs: open.runs }));
 				open = null;
 			}
 		}
 	});
 	const named = new Set(instructions.split(/[\s"]+/));
 	for (const unit of units) unit.locked ||= unit.names.some((name) => named.has(name));
-	return {
-		archive,
-		name,
-		source,
-		units
-	};
+	return units;
 }
 /** Plain text as Word writes it: breaks, tabs and hyphens are elements of their own. */
 function render(text, tag) {
@@ -1900,8 +1926,44 @@ function render(text, tag) {
 		return sign ? `<${prefix}${sign}/>` : `<${prefix}t xml:space="preserve">${escapeText(part)}</${prefix}t>`;
 	}).join("");
 }
-function write({ archive, name, source }, edits) {
-	const changes = edits.flatMap((edit) => {
+/** Which attribute of Word's names the language of this one's letters. */
+var EAST = /^(?:zh|ja|ko)(?:-|$)/i;
+var RIGHT = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr)(?:-|$)/i;
+var nameOf = (language) => EAST.test(language) ? "eastAsia" : RIGHT.test(language) ? "bidi" : "val";
+/** What Word wants behind the language of a run. Anything of another vocabulary comes later still. */
+var LATER = set("eastAsianLayout specVanish oMath rPrChange");
+/** The one change that lets a run name the language of its new words. */
+function speaking(source, { element, sheet, children }, language) {
+	const prefix = prefixOf(element.tag), what = nameOf(language), attributed = `${prefix}${what}="${language}"`;
+	const mark = `<${prefix}lang ${attributed}/>`;
+	if (!sheet) return {
+		start: element.inner,
+		end: element.inner,
+		text: `<${prefix}rPr>${mark}</${prefix}rPr>`
+	};
+	if (sheet.empty) return {
+		start: sheet.start,
+		end: sheet.end,
+		text: `<${sheet.tag}>${mark}</${sheet.tag}>`
+	};
+	const own = children.find((child) => child.name === "w:lang");
+	if (!own) {
+		const at = children.find((child) => LATER.has(child.name) || !child.name.startsWith("w:"))?.start ?? sheet.close;
+		return {
+			start: at,
+			end: at,
+			text: mark
+		};
+	}
+	const tag = source.slice(own.start, own.inner), old = new RegExp(`(\\s)(?:[^\\s=:]+:)?${what}\\s*=\\s*(?:"[^"]*"|'[^']*')`);
+	return {
+		start: own.start,
+		end: own.inner,
+		text: old.test(tag) ? tag.replace(old, `$1${attributed}`) : tag.replace(/\s*\/?>$/, (end) => ` ${attributed}${end.trim()}`)
+	};
+}
+function write({ archive, name, source, signed }, edits, language) {
+	const written = splice(source, edits.flatMap((edit) => {
 		if (!legalText(edit.text)) refuse("invalid_input", { item: edit.item });
 		if (!edit.markup) return changesOf(edit, render);
 		const { codes } = edit.unit, text = compose(codes, edit.markup, render);
@@ -1910,8 +1972,9 @@ function write({ archive, name, source }, edits) {
 			end: codes.end,
 			text: text ?? refuse("unsupported_input", { item: edit.item })
 		}];
-	});
-	return replace(archive, /* @__PURE__ */ new Map([[name, toBytes(splice(source, changes))]]));
+	})), edited = new Set(edits.map((edit) => edit.unit.id));
+	const spoken = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(language) ? paragraphs(written, signed).filter((unit) => edited.has(unit.id)).flatMap((unit) => [...unit.runs].map((run) => speaking(written, run, language))) : [];
+	return replace(archive, /* @__PURE__ */ new Map([[name, toBytes(splice(written, spoken))]]));
 }
 var docx_default = plugin({
 	mediaType: MEDIA_TYPE,

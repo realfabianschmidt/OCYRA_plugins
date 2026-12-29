@@ -28,10 +28,12 @@ const members = (xml, more = []) => [['[Content_Types].xml', TYPES], ['_rels/.re
 const doc = (body, more) => zip(members(wrap(body), more));
 const r = (text, style = '') => `<w:r>${style && `<w:rPr>${style}</w:rPr>`}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 const p = (...runs) => `<w:p>${runs.join('')}</w:p>`;
-const bodyOf = (bytes) => {
+const wholeOf = (bytes) => {
   const xml = unzip(bytes).get('word/document.xml').content.toString('utf8');
   return xml.slice(xml.indexOf('<w:body>') + 8, xml.indexOf('<w:sectPr/>'));
 };
+/** Without the language new words name, which has a test of its own. */
+const bodyOf = (bytes) => wholeOf(bytes).replace(/<w:lang w:val="de"\/>/g, '').replace(/<w:rPr><\/w:rPr>/g, '');
 /** `Read <b>this</b>` with the codes the unit has, each by its label and in its order; `<b#2>` is the second of them. */
 function coded(unit, written) {
   const codes = unit.markup.filter((token) => token.kind === 'code');
@@ -83,7 +85,7 @@ test('one of two equal phrases changes, and every other part keeps its compresse
   assert.deepEqual([...after.keys()], [...before.keys()]);
   for (const [name, member] of before) if (name !== 'word/document.xml') assert.ok(member.raw.equals(after.get(name).raw), name);
   const text = before.get('word/document.xml').content.toString(), at = text.lastIndexOf('>Pier<') + 1;
-  assert.equal(after.get('word/document.xml').content.toString(), `${text.slice(0, at)}Schiffsanleger${text.slice(at + 4)}`);
+  assert.equal(after.get('word/document.xml').content.toString(), `${text.slice(0, at)}Schiffsanleger${text.slice(at + 4)}`.replace(/(?=<\/w:rPr><w:t[^>]*>Schiffsanleger)/, '<w:lang w:val="de"/>'));
   assert.deepEqual(artifact, (await write(bytes, source, [{ id: pier.id, text: 'Schiffsanleger' }])).artifact);
 });
 
@@ -183,7 +185,7 @@ test('sizes after the data, a comment, stored parts and another prefix are read 
     const bytes = zip(members(xml).map((member) => ({ ...member, method })), { described: true, comment: 'made by hand' }), source = await track(bytes);
     const { artifact } = await write(bytes, source, [{ id: 'p1', text: 'Mole' }]);
     const output = Buffer.from(artifact.file.data.bytes_base64, 'base64');
-    assert.equal(unzip(output).get('word/document.xml').content.toString(), xml.replace('<t>Pier', '<t xml:space="preserve">Mole'));
+    assert.equal(unzip(output).get('word/document.xml').content.toString(), xml.replace('<t>Pier', '<rPr><lang val="de"/></rPr><t xml:space="preserve">Mole'));
     assert.ok(output.toString('latin1').endsWith('made by hand'));
   }
 });
@@ -315,4 +317,40 @@ test('a break that clears a picture keeps doing so, and a typed code is refused'
   assert.equal(await code(write(numbered, await track(numbered), [{ id: 'p1', text: 'Page 3 of the book' }])), 'unsupported_input');
   const bytes = doc(p(r('Read '), r('this', '<w:b/>'))), source = await track(bytes);
   assert.equal(await code(write(bytes, source, [{ id: 'p1', text: 'Lies <b>das</b>' }])), 'unsupported_input');
+});
+
+test('new words name their language, and nothing else does', async () => {
+  const spoken = async (runs, text, language = 'de') => {
+    const bytes = doc(p(...runs) + p(r('Stays'))), source = await track(bytes);
+    const result = await docx({ language, artifact: { target: 'document-paged', track: source },
+      write: { revision: 3, original: file(bytes), translations: [{ id: 'p1', text }] } });
+    const body = wholeOf(Buffer.from(result.artifact.file.data.bytes_base64, 'base64'));
+    assert.ok(body.endsWith(p(r('Stays'))), body);
+    return body.slice(0, -p(r('Stays')).length);
+  };
+  const de = '<w:lang w:val="de"/>';
+  assert.equal(await spoken([r('Old')], 'Neu'), p(r('Neu', de)));
+  assert.equal(await spoken([r('Old', '<w:b/>')], 'Neu'), p(r('Neu', `<w:b/>${de}`)));
+  assert.equal(await spoken(['<w:r><w:rPr/><w:t>Old</w:t></w:r>'], 'Neu'), p(r('Neu', de)));
+  // In the order Word wants, before what another program added.
+  assert.equal(await spoken([r('Old', '<w:b/><w:specVanish w:val="0"/><v:x/>')], 'Neu'), p(r('Neu', `<w:b/>${de}<w:specVanish w:val="0"/><v:x/>`)));
+  // Only the letters of the new language get another name.
+  const both = (val, east) => `<w:lang w:val="${val}" w:eastAsia="${east}"/>`;
+  assert.equal(await spoken([r('Old', both('en-GB', 'ja-JP'))], 'Neu'), p(r('Neu', both('de', 'ja-JP'))));
+  assert.equal(await spoken([r('Old', both('en-GB', 'ja-JP'))], '\u65B0', 'zh-CN'), p(r('\u65B0', both('en-GB', 'zh-CN'))));
+  assert.equal(await spoken([r('Old', '<w:lang w:val="en-GB"/>')], '\u05D7', 'he'), p(r('\u05D7', '<w:lang w:val="en-GB" w:bidi="he"/>')));
+  // Words that stay the same belong to the translation too; a tab and a hidden word do not.
+  const hidden = r('no', '<w:vanish/>'), tab = '<w:r><w:tab/></w:r>';
+  assert.equal(await spoken([r('Berlin ', '<w:b/>'), tab, r('is old'), hidden], 'Berlin \tist alt'),
+    p(r('Berlin ', `<w:b/>${de}`), tab, r('ist alt', de), hidden));
+  assert.equal(await spoken([r('Old')], 'Neu', '"/><x'), p(r('Neu')));
+});
+
+test('words with codes name their language, and a field keeps its own', async () => {
+  const body = p(r('See '), r('this', '<w:b/>'), r(' on '), field('begin'), '<w:r><w:instrText>PAGE</w:instrText></w:r>', field('separate'), r('three'), field('end'));
+  const bytes = doc(body), source = await track(bytes);
+  const result = await write(bytes, source, [coded(source.units[0], 'Siehe <b>dies</b> auf <field>')]);
+  const whole = wholeOf(Buffer.from(result.artifact.file.data.bytes_base64, 'base64')), de = '<w:lang w:val="de"/>';
+  assert.ok(whole.startsWith(`<w:p>${r('Siehe ', de)}${r('dies', `<w:b/>${de}`)}${r(' auf ', de)}`), whole);
+  assert.ok(whole.includes(r('three')), whole);
 });
