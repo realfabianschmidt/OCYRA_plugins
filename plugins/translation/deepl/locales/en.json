@@ -1,4 +1,15 @@
 {
   "title": "DeepL",
-  "description": "Translate with the DeepL API. Your texts are sent to DeepL."
+  "description": "Translate with the DeepL API. Your texts are sent to DeepL.",
+  "setting.plan": "DeepL API plan",
+  "setting.apiKey": "DeepL API key",
+  "setting.formality": "Formality",
+  "setting.terminology": "Send matching terms as instructions",
+  "setting.plan.free": "Free",
+  "setting.plan.pro": "Pro",
+  "setting.formality.default": "As DeepL decides",
+  "setting.formality.prefer_more": "Formal where possible",
+  "setting.formality.prefer_less": "Informal where possible",
+  "setting.formality.more": "Always formal",
+  "setting.formality.less": "Always informal"
 }

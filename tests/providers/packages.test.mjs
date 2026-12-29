@@ -52,9 +52,18 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
       if (field.credential) assert.ok(field.schema.secret && !field.credential.prefix.startsWith(' '));
     }
     assert.deepEqual(Object.keys(manifest.locales).sort(), ['de', 'en', 'fr']);
+    // Every label has its text in every language; a choice has one where its value is not a word (app brief 152).
+    const labels = ['description', 'title', ...keys.map((key) => 'setting.' + key)];
+    const choices = manifest.settings_schema.flatMap(({ key, schema }) =>
+      (schema.values ?? []).map((value) => `setting.${key}.${value}`));
+    const english = Object.keys(read(join(directory, manifest.locales.en)));
     for (const path of Object.values(manifest.locales)) {
       const bundle = read(join(directory, path));
-      assert.deepEqual(Object.keys(bundle).sort(), ['description', 'title']);
+      for (const label of labels) assert.ok(label in bundle, path + ' ' + label);
+      for (const key of Object.keys(bundle)) {
+        assert.ok(english.includes(key), path + ' ' + key);
+        assert.ok(labels.includes(key) || choices.includes(key), path + ' ' + key);
+      }
       assert.ok(Object.values(bundle).every((value) => typeof value === 'string' && value));
     }
   }

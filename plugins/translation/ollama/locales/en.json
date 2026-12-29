@@ -1,4 +1,10 @@
 {
   "title": "Ollama",
-  "description": "Translate with a language model on this computer. Ollama has to be installed and running. Nothing leaves the computer."
+  "description": "Translate with a language model on this computer. Ollama has to be installed and running. Nothing leaves the computer.",
+  "setting.model": "Model (empty: chosen from the installed ones)",
+  "setting.formality": "Form of address",
+  "setting.terminology": "Use matching terms",
+  "setting.formality.default": "As the text suggests",
+  "setting.formality.formal": "Formal",
+  "setting.formality.informal": "Informal"
 }

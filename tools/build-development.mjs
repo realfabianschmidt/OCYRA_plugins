@@ -44,6 +44,16 @@ function instant(value) {
   return millis;
 }
 
+// Title and description in every language of the package, for those who have not installed it (app brief 152).
+function said(manifest, files) {
+  const texts = {};
+  for (const [locale, path] of Object.entries(manifest.locales)) {
+    const { title, description } = JSON.parse(files.find((file) => file.path === path).bytes.toString('utf8'));
+    if (title && description) texts[locale] = { title, description };
+  }
+  return Object.keys(texts).length ? { texts } : {};
+}
+
 export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel = 'internal', source = 'first-party', packages = PACKAGES, key = null }) {
   if (!output || !['stable', 'beta', 'internal'].includes(channel) || !token(source)) throw new Error('build identity');
   if (!Number.isSafeInteger(sequence) || sequence < 1) throw new Error('sequence');
@@ -66,7 +76,7 @@ export function build({ output, baseUrl, sequence, issuedAt, expiresAt, channel 
         manifest.plugin_api_version !== 1 || manifest.runtime?.mode !== 'quickjs') throw new Error('v1 package');
     const archive = zip(files), name = manifest.id + '-' + manifest.version + '.zip';
     writeFileSync(join(out, 'archives', name), archive, { flag: 'wx' });
-    return { manifest, archive: { url: new URL('archives/' + name, base).href, sha256: sha(archive), length: archive.length },
+    return { manifest, ...said(manifest, files), archive: { url: new URL('archives/' + name, base).href, sha256: sha(archive), length: archive.length },
       files: files.map(({ path, bytes }) => ({ path, sha256: sha(bytes), length: bytes.length })) };
   }).sort((a, b) => a.manifest.id < b.manifest.id ? -1 : 1);
   if (new Set(records.map((record) => record.manifest.id)).size !== records.length) throw new Error('duplicate identity');

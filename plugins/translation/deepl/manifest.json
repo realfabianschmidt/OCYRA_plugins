@@ -1,7 +1,7 @@
 {
   "id": "translation-plugin-deepl",
   "name": "DeepL",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "plugin_api_version": 1,
   "role": "translation",
   "runtime": {

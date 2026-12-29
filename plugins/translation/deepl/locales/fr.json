@@ -1,4 +1,15 @@
 {
   "title": "DeepL",
-  "description": "Traduire avec l'API DeepL. Vos textes sont envoyés à DeepL."
+  "description": "Traduire avec l’API DeepL. Vos textes sont envoyés à DeepL.",
+  "setting.plan": "Offre de l’API DeepL",
+  "setting.plan.free": "Free",
+  "setting.plan.pro": "Pro",
+  "setting.apiKey": "Clé API DeepL",
+  "setting.formality": "Registre",
+  "setting.formality.default": "Au choix de DeepL",
+  "setting.formality.prefer_more": "Soutenu si possible",
+  "setting.formality.prefer_less": "Familier si possible",
+  "setting.formality.more": "Toujours soutenu",
+  "setting.formality.less": "Toujours familier",
+  "setting.terminology": "Envoyer les termes correspondants comme consignes"
 }

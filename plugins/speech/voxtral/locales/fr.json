@@ -1,4 +1,8 @@
 {
   "title": "Voxtral (API Mistral)",
-  "description": "Transcrire avec Voxtral Transcribe 3 de Mistral. Votre audio est envoyé à Mistral."
+  "description": "Transcrire avec Voxtral Transcribe 3 de Mistral. Votre audio est envoyé à Mistral.",
+  "setting.apiKey": "Clé API Mistral",
+  "setting.model": "Modèle",
+  "setting.language": "Langue parlée (code ISO 639, vide : celle du projet)",
+  "setting.diarize": "Distinguer les locuteurs"
 }

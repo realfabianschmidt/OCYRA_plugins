@@ -1,4 +1,6 @@
 {
   "title": "Whisper (whisper.cpp)",
-  "description": "Auf diesem Computer transkribieren. Der Server von whisper.cpp muss mit einem Modell laufen. Nichts verlässt den Computer."
+  "description": "Auf diesem Computer transkribieren. Der Server von whisper.cpp muss mit einem Modell laufen. Nichts verlässt den Computer.",
+  "setting.port": "Port des Servers",
+  "setting.language": "Gesprochene Sprache (ISO-639-Code, leer: die des Projekts)"
 }

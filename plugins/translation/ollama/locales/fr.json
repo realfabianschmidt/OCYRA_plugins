@@ -1,4 +1,10 @@
 {
   "title": "Ollama",
-  "description": "Traduire avec un modèle de langage sur cet ordinateur. Ollama doit être installé et lancé. Rien ne quitte l'ordinateur."
+  "description": "Traduire avec un modèle de langage sur cet ordinateur. Ollama doit être installé et lancé. Rien ne quitte l’ordinateur.",
+  "setting.model": "Modèle (vide : l’un des modèles installés)",
+  "setting.formality": "Forme d’adresse",
+  "setting.formality.default": "Selon le texte",
+  "setting.formality.formal": "Vouvoiement",
+  "setting.formality.informal": "Tutoiement",
+  "setting.terminology": "Utiliser les termes correspondants"
 }
