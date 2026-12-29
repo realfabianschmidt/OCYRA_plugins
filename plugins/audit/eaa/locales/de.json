@@ -1,0 +1,20 @@
+{
+  "title": "European Accessibility Act",
+  "description": "Prüft Untertitel und Dokumente entlang der EN 301 549 V3.2.1, der Norm hinter dem European Accessibility Act, soweit ein Programm das kann, und nennt, was ein Mensch ansehen muss. Das ist eine Hilfe, keine Rechtsberatung und kein Konformitätsnachweis.",
+  "profile.en-301549-content": "European Accessibility Act (EN 301 549)",
+  "rule.captions": "Alles Gesagte steht in den Untertiteln (EN 301 549, 10.1.2.2)",
+  "rule.sounds": "Untertitel nennen auch, wer spricht und welche Geräusche wichtig sind (EN 301 549, 10.1.2.2)",
+  "rule.description": "Eine Audiodeskription sagt, was nur zu sehen ist (EN 301 549, 10.1.2.5)",
+  "rule.flashes": "Nichts blitzt öfter als dreimal pro Sekunde (EN 301 549, 10.2.3.1)",
+  "rule.player": "Der Player zeigt Untertitel zeitgenau, und Zuschauende können sie anpassen (EN 301 549, 7.1)",
+  "rule.text": "Ein Screenreader liest die Übersetzung und nicht den Originaltext darunter (EN 301 549, 10.1.3.1)",
+  "rule.structure": "Überschriften, Listen und Tabellen sind als solche ausgezeichnet (EN 301 549, 10.1.3.1)",
+  "rule.order": "Die Lesereihenfolge ergibt Sinn (EN 301 549, 10.1.3.2)",
+  "rule.title": "Das Dokument hat einen Titel, der sagt, worum es geht (EN 301 549, 10.2.4.2)",
+  "rule.language": "Die Datei nennt die Sprache, in der sie geschrieben ist (EN 301 549, 10.3.1.1)",
+  "rule.parts": "Teile in einer anderen Sprache sind gekennzeichnet; nichts blieb versehentlich unübersetzt (EN 301 549, 10.3.1.2)",
+  "rule.pictures": "Bilder sind in Worten beschrieben, in der Sprache des Dokuments (EN 301 549, 10.1.1.1)",
+  "rule.contrast": "Text hebt sich deutlich vom Hintergrund ab (EN 301 549, 10.1.4.3)",
+  "rule.headings": "Überschriften und Beschriftungen sagen, was folgt (EN 301 549, 10.2.4.6)",
+  "rule.links": "Links sagen, wohin sie führen (EN 301 549, 10.2.4.4)"
+}

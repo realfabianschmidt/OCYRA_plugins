@@ -1,0 +1,17 @@
+{
+  "title": "Accessible documents",
+  "description": "Checks a document for the parts of WCAG 2.1 AA and PDF/UA-1 that a program can see and lists what a person has to look at. It is a help, not a statement of conformity.",
+  "profile.wcag-pdfua": "WCAG 2.1 AA and PDF/UA-1",
+  "rule.text": "A screen reader reads the translation, not the original text underneath (WCAG 1.3.1)",
+  "rule.structure": "Headings, lists and tables are marked as what they are (WCAG 1.3.1)",
+  "rule.order": "The reading order makes sense (WCAG 1.3.2)",
+  "rule.title": "The document has a title that says what it is about (WCAG 2.4.2)",
+  "rule.shown": "The window shows the title and not the file name (PDF/UA-1, 7.1)",
+  "rule.language": "The file names the language it is written in (WCAG 3.1.1)",
+  "rule.parts": "Parts in another language are marked as such; nothing was left untranslated by mistake (WCAG 3.1.2)",
+  "rule.pictures": "Pictures are described in words, in the language of the document (WCAG 1.1.1)",
+  "rule.contrast": "Text stands out clearly from its background (WCAG 1.4.3)",
+  "rule.headings": "Headings and labels say what follows (WCAG 2.4.6)",
+  "rule.links": "Links say where they lead (WCAG 2.4.4)",
+  "rule.outline": "There are bookmarks or headings to jump to"
+}

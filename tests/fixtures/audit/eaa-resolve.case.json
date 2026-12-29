@@ -1,0 +1,12 @@
+{
+  "name": "the profile is known",
+  "request": {
+    "requestKind": "resolve-policy",
+    "profileId": "en-301549-content"
+  },
+  "expect": {
+    "artifact": {
+      "artifactType": "PolicyConstraintsArtifact"
+    }
+  }
+}

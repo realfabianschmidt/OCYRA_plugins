@@ -1,0 +1,32 @@
+{
+  "id": "audit-plugin-eaa",
+  "name": "European Accessibility Act",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "audit.policy-provider",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "capabilities": [],
+  "limits": {
+    "maxBatchItems": 100000,
+    "maxInputBytes": 67108864,
+    "maxOutputBytes": 33554432,
+    "timeoutMs": 5000,
+    "memoryBytes": 536870912
+  },
+  "description": "Checks subtitles and documents along EN 301 549 V3.2.1, the standard behind the European Accessibility Act, as far as a program can, and lists what a person has to look at. It is a help, not legal advice and no statement of conformity.",
+  "family": "audit",
+  "auditProfiles": [
+    {
+      "id": "en-301549-content",
+      "name": "European Accessibility Act (EN 301 549)"
+    }
+  ],
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

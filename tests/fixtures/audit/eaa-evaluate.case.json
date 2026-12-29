@@ -1,0 +1,98 @@
+{
+  "name": "subtitles without sounds are a hint",
+  "request": {
+    "requestKind": "evaluate-audit",
+    "profileId": "en-301549-content",
+    "facts": {
+      "scope": "subtitle-segments",
+      "language": "de",
+      "hasVideo": true,
+      "segments": [
+        {
+          "id": "a",
+          "index": 1,
+          "startTime": "0",
+          "endTime": "254016000000",
+          "text": "Hello",
+          "charCount": 5,
+          "lineCount": 1,
+          "maxLineLength": 5,
+          "gapToNext": null
+        }
+      ]
+    }
+  },
+  "expect": {
+    "artifact": {
+      "artifactType": "AuditReportArtifact",
+      "report": {
+        "profileId": "en-301549-content",
+        "totalItems": 1,
+        "failCount": 0,
+        "issues": [],
+        "checklist": [
+          {
+            "id": "captions",
+            "status": "manual"
+          },
+          {
+            "id": "sounds",
+            "status": "warn"
+          },
+          {
+            "id": "description",
+            "status": "manual"
+          },
+          {
+            "id": "flashes",
+            "status": "manual"
+          },
+          {
+            "id": "player",
+            "status": "manual"
+          },
+          {
+            "id": "text",
+            "status": "na"
+          },
+          {
+            "id": "structure",
+            "status": "na"
+          },
+          {
+            "id": "order",
+            "status": "na"
+          },
+          {
+            "id": "title",
+            "status": "na"
+          },
+          {
+            "id": "language",
+            "status": "na"
+          },
+          {
+            "id": "parts",
+            "status": "na"
+          },
+          {
+            "id": "pictures",
+            "status": "na"
+          },
+          {
+            "id": "contrast",
+            "status": "na"
+          },
+          {
+            "id": "headings",
+            "status": "na"
+          },
+          {
+            "id": "links",
+            "status": "na"
+          }
+        ]
+      }
+    }
+  }
+}

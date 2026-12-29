@@ -1,0 +1,100 @@
+{
+  "name": "a bare translated file fails by name",
+  "request": {
+    "requestKind": "evaluate-audit",
+    "profileId": "wcag-pdfua",
+    "facts": {
+      "scope": "localization-units",
+      "locale": "de",
+      "units": [
+        {
+          "id": "a",
+          "key": "",
+          "documentId": "",
+          "sourceLength": 3,
+          "targetLength": 0,
+          "hasTarget": false,
+          "reviewed": false,
+          "approved": false
+        }
+      ],
+      "document": {
+        "titled": false,
+        "titleShown": false,
+        "language": "en",
+        "tagged": false,
+        "outline": false,
+        "pictures": null,
+        "picturesWithoutText": null,
+        "originalTextRemains": true
+      }
+    }
+  },
+  "expect": {
+    "artifact": {
+      "artifactType": "AuditReportArtifact",
+      "report": {
+        "profileId": "wcag-pdfua",
+        "totalItems": 1,
+        "failCount": 1,
+        "issues": [
+          {
+            "itemId": "a",
+            "ruleId": "parts",
+            "status": "warn"
+          }
+        ],
+        "checklist": [
+          {
+            "id": "text",
+            "status": "fail"
+          },
+          {
+            "id": "structure",
+            "status": "fail"
+          },
+          {
+            "id": "order",
+            "status": "manual"
+          },
+          {
+            "id": "title",
+            "status": "fail"
+          },
+          {
+            "id": "shown",
+            "status": "fail"
+          },
+          {
+            "id": "language",
+            "status": "fail"
+          },
+          {
+            "id": "parts",
+            "status": "warn"
+          },
+          {
+            "id": "pictures",
+            "status": "manual"
+          },
+          {
+            "id": "contrast",
+            "status": "manual"
+          },
+          {
+            "id": "headings",
+            "status": "manual"
+          },
+          {
+            "id": "links",
+            "status": "manual"
+          },
+          {
+            "id": "outline",
+            "status": "warn"
+          }
+        ]
+      }
+    }
+  }
+}

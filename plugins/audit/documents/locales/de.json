@@ -1,0 +1,17 @@
+{
+  "title": "Barrierefreie Dokumente",
+  "description": "Prüft an einem Dokument, was ein Programm von WCAG 2.1 AA und PDF/UA-1 erkennen kann, und nennt, was ein Mensch ansehen muss. Das ist eine Hilfe und kein Konformitätsnachweis.",
+  "profile.wcag-pdfua": "WCAG 2.1 AA und PDF/UA-1",
+  "rule.text": "Ein Screenreader liest die Übersetzung und nicht den Originaltext darunter (WCAG 1.3.1)",
+  "rule.structure": "Überschriften, Listen und Tabellen sind als solche ausgezeichnet (WCAG 1.3.1)",
+  "rule.order": "Die Lesereihenfolge ergibt Sinn (WCAG 1.3.2)",
+  "rule.title": "Das Dokument hat einen Titel, der sagt, worum es geht (WCAG 2.4.2)",
+  "rule.shown": "Das Fenster zeigt den Titel und nicht den Dateinamen (PDF/UA-1, 7.1)",
+  "rule.language": "Die Datei nennt die Sprache, in der sie geschrieben ist (WCAG 3.1.1)",
+  "rule.parts": "Teile in einer anderen Sprache sind gekennzeichnet; nichts blieb versehentlich unübersetzt (WCAG 3.1.2)",
+  "rule.pictures": "Bilder sind in Worten beschrieben, in der Sprache des Dokuments (WCAG 1.1.1)",
+  "rule.contrast": "Text hebt sich deutlich vom Hintergrund ab (WCAG 1.4.3)",
+  "rule.headings": "Überschriften und Beschriftungen sagen, was folgt (WCAG 2.4.6)",
+  "rule.links": "Links sagen, wohin sie führen (WCAG 2.4.4)",
+  "rule.outline": "Es gibt Lesezeichen oder Überschriften zum Anspringen"
+}

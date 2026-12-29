@@ -1,0 +1,20 @@
+{
+  "title": "European Accessibility Act",
+  "description": "Checks subtitles and documents along EN 301 549 V3.2.1, the standard behind the European Accessibility Act, as far as a program can, and lists what a person has to look at. It is a help, not legal advice and no statement of conformity.",
+  "profile.en-301549-content": "European Accessibility Act (EN 301 549)",
+  "rule.captions": "Everything that is said is in the subtitles (EN 301 549, 10.1.2.2)",
+  "rule.sounds": "Subtitles also say who speaks and which sounds matter (EN 301 549, 10.1.2.2)",
+  "rule.description": "An audio description says what can only be seen (EN 301 549, 10.1.2.5)",
+  "rule.flashes": "Nothing flashes more than three times a second (EN 301 549, 10.2.3.1)",
+  "rule.player": "The player shows subtitles in time, and viewers can adapt them (EN 301 549, 7.1)",
+  "rule.text": "A screen reader reads the translation, not the original text underneath (EN 301 549, 10.1.3.1)",
+  "rule.structure": "Headings, lists and tables are marked as what they are (EN 301 549, 10.1.3.1)",
+  "rule.order": "The reading order makes sense (EN 301 549, 10.1.3.2)",
+  "rule.title": "The document has a title that says what it is about (EN 301 549, 10.2.4.2)",
+  "rule.language": "The file names the language it is written in (EN 301 549, 10.3.1.1)",
+  "rule.parts": "Parts in another language are marked as such; nothing was left untranslated by mistake (EN 301 549, 10.3.1.2)",
+  "rule.pictures": "Pictures are described in words, in the language of the document (EN 301 549, 10.1.1.1)",
+  "rule.contrast": "Text stands out clearly from its background (EN 301 549, 10.1.4.3)",
+  "rule.headings": "Headings and labels say what follows (EN 301 549, 10.2.4.6)",
+  "rule.links": "Links say where they lead (EN 301 549, 10.2.4.4)"
+}

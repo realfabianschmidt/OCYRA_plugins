@@ -1,0 +1,17 @@
+{
+  "title": "Documents accessibles",
+  "description": "Vérifie dans un document ce qu’un programme peut voir de WCAG 2.1 AA et de PDF/UA-1, et indique ce qu’une personne doit examiner. C’est une aide, pas une déclaration de conformité.",
+  "profile.wcag-pdfua": "WCAG 2.1 AA et PDF/UA-1",
+  "rule.text": "Un lecteur d’écran lit la traduction et non le texte d’origine en dessous (WCAG 1.3.1)",
+  "rule.structure": "Les titres, listes et tableaux sont balisés comme tels (WCAG 1.3.1)",
+  "rule.order": "L’ordre de lecture est logique (WCAG 1.3.2)",
+  "rule.title": "Le document a un titre qui en indique le sujet (WCAG 2.4.2)",
+  "rule.shown": "La fenêtre affiche le titre et non le nom du fichier (PDF/UA-1, 7.1)",
+  "rule.language": "Le fichier indique la langue dans laquelle il est écrit (WCAG 3.1.1)",
+  "rule.parts": "Les passages dans une autre langue sont signalés ; rien n’est resté non traduit par erreur (WCAG 3.1.2)",
+  "rule.pictures": "Les images sont décrites par des mots, dans la langue du document (WCAG 1.1.1)",
+  "rule.contrast": "Le texte se détache nettement du fond (WCAG 1.4.3)",
+  "rule.headings": "Les titres et étiquettes annoncent ce qui suit (WCAG 2.4.6)",
+  "rule.links": "Les liens indiquent où ils mènent (WCAG 2.4.4)",
+  "rule.outline": "Il y a des signets ou des titres pour naviguer"
+}

@@ -16,6 +16,9 @@ list into NOTICES.txt; commit both. Word is read and laid out by parts of WordCr
 at a fixed commit. The protocol is in the app's docs/spec/PLUGIN_API.md, "Page drawer".
 plugins/audit/foundation-adapter is a synthetic text adapter: it joins repeated spaces and questions repeated
 marks, and makes no accessibility or standards claim.
+plugins/audit/documents (WCAG 2.1 AA and PDF/UA-1) and plugins/audit/eaa (EN 301 549 V3.2.1, behind the European
+Accessibility Act) say what a program can tell and leave the rest to a person; neither claims conformity. Below the
+line "From here on" their handlers are the same, and a test keeps them so. See the app's docs/briefs/156-accessibility-audits.md.
 Provider packages: DeepL and Voxtral (cloud), Ollama and whisper.cpp (programs on this computer); see docs/briefs/86-provider-packages.md.
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
