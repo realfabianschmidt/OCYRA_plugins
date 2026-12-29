@@ -257,8 +257,8 @@ function render(text, tag) {
 }
 
 /** Which attribute of Word's names the language of this one's letters. */
-const EAST = /^(?:zh|ja|ko)(?:-|$)/i, RIGHT = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr)(?:-|$)/i;
-const nameOf = (language) => (EAST.test(language) ? 'eastAsia' : RIGHT.test(language) ? 'bidi' : 'val');
+const EAST = /^(?:zh|ja|ko)(?:-|$)/i, COMPLEX = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr|th|lo|km|my|bo|dz|hi|mr|ne|sa|kok|bn|as|or|pa|gu|ta|te|kn|ml|si)(?:-|$)/i;
+const nameOf = (language) => (EAST.test(language) ? 'eastAsia' : COMPLEX.test(language) ? 'bidi' : 'val');
 /** What Word wants behind the language of a run. Anything of another vocabulary comes later still. */
 const LATER = set('eastAsianLayout specVanish oMath rPrChange');
 

@@ -338,6 +338,7 @@ test('new words name their language, and nothing else does', async () => {
   const both = (val, east) => `<w:lang w:val="${val}" w:eastAsia="${east}"/>`;
   assert.equal(await spoken([r('Old', both('en-GB', 'ja-JP'))], 'Neu'), p(r('Neu', both('de', 'ja-JP'))));
   assert.equal(await spoken([r('Old', both('en-GB', 'ja-JP'))], '\u65B0', 'zh-CN'), p(r('\u65B0', both('en-GB', 'zh-CN'))));
+  assert.equal(await spoken([r('Old', '')], '\u0E17', 'th'), p(r('\u0E17', '<w:lang w:bidi="th"/>')));
   assert.equal(await spoken([r('Old', '<w:lang w:val="en-GB"/>')], '\u05D7', 'he'), p(r('\u05D7', '<w:lang w:val="en-GB" w:bidi="he"/>')));
   // Words that stay the same belong to the translation too; a tab and a hidden word do not.
   const hidden = r('no', '<w:vanish/>'), tab = '<w:r><w:tab/></w:r>';

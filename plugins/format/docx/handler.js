@@ -1928,8 +1928,8 @@ function render(text, tag) {
 }
 /** Which attribute of Word's names the language of this one's letters. */
 var EAST = /^(?:zh|ja|ko)(?:-|$)/i;
-var RIGHT = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr)(?:-|$)/i;
-var nameOf = (language) => EAST.test(language) ? "eastAsia" : RIGHT.test(language) ? "bidi" : "val";
+var COMPLEX = /^(?:ar|he|fa|ur|yi|ps|sd|ug|dv|ckb|syr|th|lo|km|my|bo|dz|hi|mr|ne|sa|kok|bn|as|or|pa|gu|ta|te|kn|ml|si)(?:-|$)/i;
+var nameOf = (language) => EAST.test(language) ? "eastAsia" : COMPLEX.test(language) ? "bidi" : "val";
 /** What Word wants behind the language of a run. Anything of another vocabulary comes later still. */
 var LATER = set("eastAsianLayout specVanish oMath rPrChange");
 /** The one change that lets a run name the language of its new words. */
