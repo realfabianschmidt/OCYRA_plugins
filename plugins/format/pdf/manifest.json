@@ -1,7 +1,7 @@
 {
   "id": "format-plugin-pdf",
   "name": "PDF",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "plugin_api_version": 1,
   "role": "format",
   "runtime": {
@@ -11,10 +11,10 @@
   "capabilities": [],
   "limits": {
     "maxBatchItems": 4096,
-    "maxInputBytes": 33554432,
-    "maxOutputBytes": 33554432,
-    "timeoutMs": 5000,
-    "memoryBytes": 268435456
+    "maxInputBytes": 67108864,
+    "maxOutputBytes": 67108864,
+    "timeoutMs": 300000,
+    "memoryBytes": 536870912
   },
   "description": "Translate the text of a PDF and lay it over the original pages.",
   "family": "format",

@@ -4,12 +4,18 @@ for (let i = 0; i < 64; i++) DIGIT[ALPHABET.charCodeAt(i)] = i;
 
 export function decode(value) {
   const pad = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0, end = value.length - pad;
-  const bytes = new Uint8Array((value.length / 4) * 3 - pad);
-  let bits = 0, n = 0, at = 0;
-  for (let i = 0; i < end; i++) {
-    bits = (bits << 6) | DIGIT[value.charCodeAt(i)];
-    n += 6;
-    if (n >= 8) { n -= 8; bytes[at++] = bits >> n; bits &= (1 << n) - 1; }
+  const bytes = new Uint8Array((value.length / 4) * 3 - pad), digit = DIGIT, whole = end - (end % 4);
+  let at = 0;
+  for (let i = 0; i < whole; i += 4) {
+    const four = (digit[value.charCodeAt(i)] << 18) | (digit[value.charCodeAt(i + 1)] << 12)
+      | (digit[value.charCodeAt(i + 2)] << 6) | digit[value.charCodeAt(i + 3)];
+    bytes[at++] = four >> 16; bytes[at++] = four >> 8; bytes[at++] = four;
+  }
+  if (whole < end) {
+    const last = (digit[value.charCodeAt(whole)] << 18) | (digit[value.charCodeAt(whole + 1)] << 12)
+      | (whole + 2 < end ? digit[value.charCodeAt(whole + 2)] << 6 : 0);
+    bytes[at++] = last >> 16;
+    if (whole + 2 < end) bytes[at++] = last >> 8;
   }
   return bytes;
 }
@@ -47,22 +53,26 @@ export function sha256(bytes) {
   const bits = new DataView(tail.buffer);
   bits.setUint32(tail.length - 8, Math.floor(bytes.length / 0x20000000));
   bits.setUint32(tail.length - 4, (bytes.length * 8) >>> 0);
-  const block = (data, at) => {
-    for (let i = 0; i < 16; i++, at += 4) w[i] = (data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3];
-    for (let i = 16; i < 64; i++) {
-      const x = w[i - 15], y = w[i - 2];
-      w[i] = w[i - 16] + w[i - 7] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3))
-        + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10));
+  // One loop over plain local variables: in the app's engine a call or an outer variable costs more than the sum itself.
+  let h0 = h[0], h1 = h[1], h2 = h[2], h3 = h[3], h4 = h[4], h5 = h[5], h6 = h[6], h7 = h[7];
+  for (const [data, end] of [[bytes, full], [tail, tail.length]]) {
+    for (let at = 0; at < end;) {
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, l = h7;
+      for (let i = 0; i < 64; i++) {
+        let word;
+        if (i < 16) { word = (data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3]; at += 4; } else {
+          const x = w[i - 15], y = w[i - 2];
+          word = (w[i - 16] + w[i - 7] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3))
+            + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10))) | 0;
+        }
+        w[i] = word;
+        const s = (l + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + (g ^ (e & (f ^ g))) + k[i] + word) | 0;
+        const t = (s + (((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) | (c & (a | b)))) | 0;
+        l = g; g = f; f = e; e = (d + s) | 0; d = c; c = b; b = a; a = t;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + l) | 0;
     }
-    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], l = h[7];
-    for (let i = 0; i < 64; i++) {
-      const s = (l + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + (g ^ (e & (f ^ g))) + k[i] + w[i]) | 0;
-      const t = (s + (((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) | (c & (a | b)))) | 0;
-      l = g; g = f; f = e; e = (d + s) | 0; d = c; c = b; b = a; a = t;
-    }
-    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += l;
-  };
-  for (let at = 0; at < full; at += 64) block(bytes, at);
-  for (let at = 0; at < tail.length; at += 64) block(tail, at);
-  return Array.from(h, (part) => (part >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((part) => (part >>> 0).toString(16).padStart(8, '0')).join('');
 }

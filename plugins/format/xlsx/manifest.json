@@ -1,7 +1,7 @@
 {
   "id": "format-plugin-xlsx",
   "name": "Excel",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "plugin_api_version": 1,
   "role": "format",
   "runtime": {
@@ -11,10 +11,10 @@
   "capabilities": [],
   "limits": {
     "maxBatchItems": 4096,
-    "maxInputBytes": 33554432,
-    "maxOutputBytes": 33554432,
-    "timeoutMs": 5000,
-    "memoryBytes": 268435456
+    "maxInputBytes": 67108864,
+    "maxOutputBytes": 67108864,
+    "timeoutMs": 300000,
+    "memoryBytes": 536870912
   },
   "description": "Translate the texts in the cells of an Excel workbook and keep formulas, numbers and formatting.",
   "family": "format",

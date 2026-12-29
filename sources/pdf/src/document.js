@@ -56,7 +56,8 @@ const plainName = (value) => {
   return POSTSCRIPT.test(found) ? found : undefined;
 };
 
-export async function read(doc, bytes) {
+// `wanted` names the pages to read, counted from 0; without it every page is read.
+export async function read(doc, bytes, wanted) {
   const readOnly = inspect(doc);
   let task;
   try {
@@ -69,6 +70,7 @@ export async function read(doc, bytes) {
   if (task.numPages !== doc.getPageCount()) throw new Refusal('unsupported_input');
   const budget = { steps: 2_000_000 }, units = [];
   for (let index = 0; index < task.numPages; index++) {
+    if (wanted && !wanted.has(index)) continue;
     const page = await task.getPage(index + 1), view = page.getViewport({ scale: 1 });
     const content = await page.getTextContent({ disableNormalization: true });
     if (!content.items.some((item) => item.str?.trim())) continue;

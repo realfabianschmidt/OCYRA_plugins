@@ -8,6 +8,24 @@ const once = (source, from, to) => {
   if (source.split(from).length !== 2) throw new Error('PDF.js changed: ' + from);
   return source.replace(from, to);
 };
+const NUMBER = `  getNumber() {
+    const stream = this.stream;
+    if (stream.constructor !== Stream) return this.slowNumber();
+    const { bytes, end } = stream;
+    let { pos } = stream, ch = this.currentChar, sign = 1, value = 0, digits = 0, divide = 0;
+    if (ch === 0x2d) { sign = -1; ch = pos < end ? bytes[pos++] : -1; }
+    for (;;) {
+      if (ch >= 0x30 && ch <= 0x39) { value = value * 10 + ch - 0x30; digits++; if (divide) divide *= 10; }
+      else if (ch === 0x2e && !divide) divide = 1;
+      else break;
+      ch = pos < end ? bytes[pos++] : -1;
+    }
+    if (!digits || ch === 0x2d || ch === 0x2e) return this.slowNumber();
+    stream.pos = pos;
+    this.currentChar = ch;
+    return sign * (divide ? value / divide : value);
+  }
+`;
 const result = await build({
   configFile: false,
   logLevel: 'silent',
@@ -26,7 +44,12 @@ const result = await build({
         'args = [ColorSpaceUtils.cmyk.getRgbHex(args, 0), args];\n            fn = OPS.setFillRGBColor;'),
       'cs = stateManager.state.fillColorSpace;\n            args = [cs.getRgbHex(args, 0)];',
       'cs = stateManager.state.fillColorSpace;\n            args = [cs.getRgbHex(args, 0), cs.name === "DeviceCMYK" ? args : undefined];');
-      return once(inks, 'static async buildImage({', 'static async buildImage() { throw new Error("not_drawn"); }\n  static async unusedBuildImage({');
+      // An interpreter reads a page's numbers byte by byte. The plain ones, nearly all, go in one step;
+      // anything unusual starts again from the same place with PDF.js's own reader.
+      const quick = once(once(inks, '  getNumber() {\n    let ch = this.currentChar;\n    let divideBy = 0;', NUMBER
+        + '  slowNumber() {\n    let ch = this.currentChar;\n    let divideBy = 0;'),
+      'lexer: new Lexer(stream, EvaluatorPreprocessor.opMap),', 'lexer: new Lexer(new Stream(stream.getBytes()), EvaluatorPreprocessor.opMap),');
+      return once(quick, 'static async buildImage({', 'static async buildImage() { throw new Error("not_drawn"); }\n  static async unusedBuildImage({');
     },
   }],
   build: {

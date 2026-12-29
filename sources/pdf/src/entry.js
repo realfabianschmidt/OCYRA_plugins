@@ -32,8 +32,10 @@ const within = ([x0, y0, x1, y1], { x, y, width, height }) => [Math.max(x0, x / 
 async function exportFile({ artifact, write }) {
   if (artifact?.target !== 'document-paged' || !write) throw new Refusal('invalid_input');
   const bytes = file(write.original), doc = await open(bytes);
-  const units = new Map((await read(doc, bytes)).map((unit) => [unit.id, unit]));
   const known = new Map(artifact.track.units.map((unit) => [unit.id, unit]));
+  // A page takes a while to read, and only the ones with a translation are written on.
+  const wanted = new Set(write.translations.map(({ id }) => Number(/^p(\d{1,4})-/.exec(id)?.[1]) - 1));
+  const units = new Map((await read(doc, bytes, wanted)).map((unit) => [unit.id, unit]));
   const jobs = [], ranges = [];
   write.translations.forEach(({ id, text, font }, item) => {
     const unit = units.get(id), stored = known.get(id);

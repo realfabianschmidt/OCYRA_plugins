@@ -34,6 +34,13 @@ function colour(args) {
   return null;
 }
 
+// Whether the path holds only the steps known here.
+const STEPS = [2, 2, 6, 4, 0];
+function straight(data) {
+  let i = 0;
+  while (i < data.length) { const step = STEPS[data[i]]; if (step === undefined) return false; i += step + 1; }
+  return true;
+}
 // Straight outlines of a path; a curve becomes eight short lines.
 function outlines(data, m) {
   const all = [];
@@ -52,7 +59,7 @@ function outlines(data, m) {
         const t = k / 8, u = 1 - t, w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
         to(w[0] * sx + w[1] * c[0] + w[2] * c[2] + w[3] * c[4], w[0] * sy + w[1] * c[1] + w[2] * c[3] + w[3] * c[5]);
       }
-    } else if (op !== 4) return null;
+    }
   }
   if (line.length > 1) all.push(line);
   return all;
@@ -132,11 +139,14 @@ export function walk(list, base, fontOf, budget) {
       const [paint, [data], bounds] = a, fills = FILLS.has(paint);
       if (!data || (!fills && !STROKES.has(paint))) continue;
       const area = bounds ? box(corners(bounds).map(([x, y]) => at(s.m, x, y))) : everything;
-      const lines = data.length < 4096 ? outlines(data, s.m) : null;
+      // Most surfaces never meet a text, so their outlines are only worked out when one is asked for.
+      const m = s.m, plain = data.length < 4096 && straight(data);
+      let drawn;
       // Half the width of a drawn line lies on each side of its path.
       const half = STROKES.has(paint) || STROKED_FILLS.has(paint) ? 0.5 * s.line * Math.sqrt(Math.abs(s.m[0] * s.m[3] - s.m[1] * s.m[2])) : 0;
-      surfaces.push({ order, area, half, kind: fills ? 'fill' : 'line', lines, evenOdd: EVEN_ODD.has(paint),
-        colour: fills && lines && s.opaque ? s.fill : null });
+      surfaces.push({ order, area, half, kind: fills ? 'fill' : 'line', evenOdd: EVEN_ODD.has(paint),
+        get lines() { return plain ? drawn ??= outlines(data, m) : null; },
+        colour: fills && plain && s.opaque ? s.fill : null });
     } else if (op === OPS.shadingFill) picture(order, everything);
     else if (PICTURES.has(op)) picture(order, box(corners([0, 0, 1, 1]).map(([x, y]) => at(s.m, x, y))));
     else if (op === OPS.beginText) { s.tm = [1, 0, 0, 1, 0, 0]; s.x = s.y = s.lx = s.ly = 0; }
