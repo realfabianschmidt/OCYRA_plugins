@@ -26,11 +26,12 @@ const SOUND = /\[[^\]]+\]|\([^)]+\)|[\u266A\u266B]/u;
 
 const DOCUMENT = {
   // Headers, picture texts and the like can still be in the old language.
-  text: (d) => known(d.originalTextRemains, (remains) => (remains ? 'fail' : 'manual')),
+  text: () => 'manual',
   title: (d) => known(d.titled, (titled) => (titled ? 'manual' : 'fail')),
   // Without a title there is none to show.
   shown: (d) => known(d.titleShown, (shown) => (shown && d.titled !== false ? 'pass' : 'fail')),
-  language: (d, locale) => known(d.language, (tag) => (tag && primary(tag) === primary(locale) ? 'pass' : 'fail')),
+  // The facts are those of the original; an exported translation may name its own language.
+  language: (d, locale) => known(d.language, (tag) => (tag && primary(tag) === primary(locale) ? 'pass' : 'manual')),
   // Marks can be there and wrong, and a title or a description can say nothing.
   structure: (d) => known(d.tagged, (tagged) => (tagged ? 'manual' : 'fail')),
   outline: (d) => known(d.outline, (outline) => (outline ? 'pass' : 'warn')),

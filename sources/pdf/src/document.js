@@ -78,7 +78,7 @@ export async function read(doc, bytes, wanted) {
     const fontOf = (id) => (id && page.commonObjs.has(id) ? page.commonObjs.get(id) : undefined);
     const drawn = walk(list, view.transform, fontOf, budget);
     const found = pageUnits(index, content, view.transform, [view.width, view.height], drawn, readOnly);
-    found.forEach((unit, at) => units.push({ ...unit, id: `p${index + 1}-${at + 1}`, view: view.transform,
+    found.forEach((unit, at) => units.push({ ...unit, id: `p${index + 1}-${at + 1}`, view: view.transform, ...(wanted ? { texts: drawn.texts } : {}),
       font: plainName(fontOf(unit.font)?.name) }));
     page.cleanup();
   }

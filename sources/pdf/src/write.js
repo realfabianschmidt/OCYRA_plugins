@@ -1,10 +1,12 @@
-// Lays the translation over the old text in the font Rust sent. The old text stays in the file
-// underneath: this is an overlay, never a redaction. Nothing is shrunk, moved or cut to fit.
+// Puts the translation in the place of the old text, in the font Rust sent. The old letters leave the
+// page; where they cannot be told apart safely they are covered and stay underneath. This is never a
+// redaction. Nothing is shrunk, moved or cut to fit.
 import fontkit from '@pdf-lib/fontkit';
-import { PDFHexString, beginText, closePath, cmyk, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
+import { PDFHexString, PDFName, PDFOperator, PDFString, beginText, closePath, cmyk, endText, fill, lineTo, moveTo, popGraphicsState, pushGraphicsState,
   rgb, setFillingColor, setFontAndSize, setTextMatrix, showText } from 'pdf-lib';
 import { at, invert, multiply } from './page.js';
-import { placeOf } from './units.js';
+import { contentOf, number, paired, replaceContent, rewritten } from './content.js';
+import { lettersOf, placeOf } from './units.js';
 
 const colour = (value) => {
   const [hex, ...inks] = value.split(' ');
@@ -40,7 +42,47 @@ const once = (work) => {
   return (text) => { if (!known.has(text)) known.set(text, work(text)); return known.get(text); };
 };
 
-export async function draw(doc, jobs, fonts) {
+// The lines of a new text with the place and the turn of each, in the page as displayed.
+function laidOut({ unit, text, font: chosen }, embedded, widths) {
+  const lines = wrap(visible(text, embedded[chosen]), [...unit.slots.map((slot) => slot.room), unit.room].map((room) => room + 0.01),
+    (word) => widths[chosen](word) * unit.size / 1000);
+  const [ox, oy] = placeOf(unit, 0, 0), [ux, uy] = placeOf(unit, 1, 0), [vx, vy] = placeOf(unit, 0, -1);
+  const turn = [ux - ox, uy - oy, vx - ox, vy - oy], last = unit.slots.at(-1);
+  return lines.map((line, i) => {
+    const slot = unit.slots[i] ?? { u: last.u, v: last.v + (i - unit.slots.length + 1) * unit.step };
+    return { line, at: [...turn, ...placeOf(unit, slot.u, slot.v)] };
+  }).filter(({ line }) => line);
+}
+// Size and matrix of a line in the space `into` leads to.
+function placed(into, { at: from }, size) {
+  const m = multiply(into, from), scale = Math.hypot(m[0], m[1]);
+  return { size: size * scale, m: [...m.slice(0, 4).map((n) => n / scale), m[4], m[5]] };
+}
+
+// Takes the old letters out and writes the new ones there, inside the same tag. Returns the jobs that stay.
+function exchange(doc, page, list, lay, encode, nameOf, mark) {
+  const { texts } = list[0].unit, bytes = contentOf(page);
+  let pairs = null;
+  try { pairs = bytes && paired(bytes, texts); } catch { /* A drawing this reader does not know stays whole. */ }
+  if (!pairs) return list;
+  const letters = lettersOf(list.map((job) => job.unit), texts), gone = new Map(), added = new Map(), left = [];
+  list.forEach((job, k) => {
+    const own = letters[k], first = own?.[0][0];
+    if (!own || own.some(([i]) => !pairs[i].font) || !texts[first].h || !texts[first].size) { left.push(job); return; }
+    for (const [i, n] of own) { if (!gone.has(i)) gone.set(i, new Set()); gone.get(i).add(n); }
+    const { m } = texts[first];
+    const drawn = lay(job).map((line) => {
+      const { size, m: matrix } = placed(invert(m), line, job.unit.size);
+      return `${nameOf(job.font)} ${number(size)} Tf ${matrix.map(number).join(' ')} Tm ${encode(job.font, line.line)} Tj`;
+    });
+    if (!added.has(first)) added.set(first, new Map());
+    if (drawn.length) added.get(first).set(own[0][1], `/Span ${mark} BDC\n0 Tc 0 Tw 100 Tz 0 Ts\n${drawn.join('\n')}\nEMC`);
+  });
+  if (gone.size) replaceContent(doc, page, rewritten(bytes, pairs, gone, added));
+  return left;
+}
+
+export async function draw(doc, jobs, fonts, language, whole) {
   doc.registerFontkit(fontkit);
   const embedded = [];
   for (const [i, font] of fonts.entries()) {
@@ -56,32 +98,31 @@ export async function draw(doc, jobs, fonts) {
   const pages = doc.getPages();
   const byPage = new Map();
   for (const job of jobs) byPage.set(job.unit.page, [...(byPage.get(job.unit.page) ?? []), job]);
-  for (const [index, list] of byPage) {
+  const mark = `<</Lang ${PDFString.of(language)}>>`, lay = (job) => laidOut(job, embedded, widths);
+  if (whole) doc.catalog.set(PDFName.of('Lang'), PDFString.of(language));
+  for (const [index, all] of byPage) {
     const page = pages[index], names = new Map(), covers = [], texts = [];
-    for (const { unit, text, font: chosen } of list) {
-      const font = embedded[chosen], home = invert(unit.view);
-      if (!names.has(chosen)) names.set(chosen, page.node.newFontDictionary('Overlay', font.ref));
+    const nameOf = (chosen) => {
+      if (!names.has(chosen)) names.set(chosen, page.node.newFontDictionary('Overlay', embedded[chosen].ref));
+      return names.get(chosen);
+    };
+    const list = exchange(doc, page, all, lay, encode, nameOf, mark);
+    if (!list.length) continue;
+    for (const job of list) {
+      const { unit, font: chosen } = job, home = invert(unit.view);
       const user = ([x, y]) => at(home, x, y).map((n) => Math.round(n * 1000) / 1000);
       covers.push(setFillingColor(colour(unit.ground)));
       for (const [x0, y0, x1, y1] of unit.covers) {
         const [a, b, c, d] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(user);
         covers.push(moveTo(...a), lineTo(...b), lineTo(...c), lineTo(...d), closePath(), fill());
       }
-      const lines = wrap(visible(text, font), [...unit.slots.map((slot) => slot.room), unit.room].map((room) => room + 0.01),
-        (word) => widths[chosen](word) * unit.size / 1000);
-      texts.push(setFillingColor(colour(unit.colour)));
-      const [ox, oy] = placeOf(unit, 0, 0), [ux, uy] = placeOf(unit, 1, 0), [vx, vy] = placeOf(unit, 0, -1);
-      const turn = multiply(home, [ux - ox, uy - oy, vx - ox, vy - oy, 0, 0]);
-      lines.forEach((line, i) => {
-        if (!line) return;
-        const last = unit.slots.at(-1);
-        const slot = unit.slots[i] ?? { u: last.u, v: last.v + (i - unit.slots.length + 1) * unit.step };
-        const [x, y] = user(placeOf(unit, slot.u, slot.v));
-        const scale = Math.hypot(turn[0], turn[1]);
-        const m = turn.slice(0, 4).map((n) => Math.round((n / scale) * 1e6) / 1e6);
-        texts.push(beginText(), setFontAndSize(names.get(chosen), Math.round(unit.size * scale * 1000) / 1000),
-          setTextMatrix(m[0], m[1], m[2], m[3], x, y), showText(encode(chosen, line)), endText());
-      });
+      texts.push(setFillingColor(colour(unit.colour)), PDFOperator.of('BDC', [PDFName.of('Span'), mark]));
+      for (const line of lay(job)) {
+        const { size, m } = placed(home, line, unit.size);
+        texts.push(beginText(), setFontAndSize(nameOf(chosen), Number(number(size))), setTextMatrix(...m.map((n) => Number(number(n)))),
+          showText(encode(chosen, line.line)), endText());
+      }
+      texts.push(PDFOperator.of('EMC'));
     }
     // Every cover goes first, so none can hide a translation next to it.
     page.pushOperators(pushGraphicsState(), ...covers, ...texts, popGraphicsState());

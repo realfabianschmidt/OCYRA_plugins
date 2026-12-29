@@ -49,7 +49,7 @@ test('places follow the page as displayed', async () => {
   assert.deepEqual([b.width, b.height, b.y], [a.height, a.width, a.x]);
 });
 
-test('an export keeps the original first, answers for its bytes and reads back', async () => {
+test('an export puts the translation in the place of the old text, answers for its bytes and reads back', async () => {
   const bytes = read('report.pdf'), source = await track('report.pdf');
   const translations = source.units.map((unit) => ({ id: unit.id, font: 0, text: unit.source.toUpperCase().slice(0, unit.source.length - 2) }));
   const result = await write(bytes, source, translations);
@@ -60,10 +60,13 @@ test('an export keeps the original first, answers for its bytes and reads back',
   assert.deepEqual(artifact, (await write(bytes, source, translations)).artifact);
   const again = await load(output);
   const texts = again.artifact.track.units.map((unit) => unit.source).join(' ');
-  for (const text of ['HARBOUR REPO', 'NORTH PI', 'Harbour report']) assert.ok(texts.includes(text), text);
+  for (const text of ['HARBOUR REPO', 'NORTH PI']) assert.ok(texts.includes(text), text);
+  for (const { source: old } of source.units) assert.ok(!texts.includes(old), old);
+  // Nothing is left in the old language, so the file names the new one.
+  assert.match(output.toString('latin1'), /\/Type \/Catalog[^]*?\/Lang \(de\)/);
 });
 
-test('an unchanged text needs no overlay', async () => {
+test('an unchanged text needs no new file', async () => {
   const bytes = read('pdf-source.pdf'), source = await track('pdf-source.pdf');
   const result = await write(bytes, source, [{ id: source.units[0].id, font: 0, text: source.units[0].source }]);
   assert.equal(result.artifact.outputSha256, sha(bytes));
@@ -85,6 +88,10 @@ test('what cannot be done is refused with a code', async () => {
   assert.equal(await code(write(bytes, other, [{ id, font: 0, text: 'x' }])), 'unsupported_version');
 });
 
+// A part of a page the file could draw more than once.
+const form = (content) => `<< /Type /XObject /Subtype /Form /BBox [0 0 400 600] /Resources << /Font << /F1 5 0 R >> >> /Length ${content.length} >>\nstream\n${content}\nendstream`;
+const formed = (bytes) => Buffer.from(bytes.toString('latin1')
+  .replace('/Font << /F1 5 0 R >> >> /Contents', '/Font << /F1 5 0 R >> /XObject << /X 6 0 R >> >> /Contents'), 'latin1');
 // One page of Helvetica lines: [x, y, size, text].
 function page(lines, { before = '', extra = '', objects = [] } = {}) {
   const content = before + lines.map(([x, y, size, text]) => `BT /F1 ${size} Tf ${x} ${y} Td (${text}) Tj ET\n`).join('');
@@ -100,6 +107,21 @@ function page(lines, { before = '', extra = '', objects = [] } = {}) {
   });
   return Buffer.from(`${text}xref\n0 ${all.length + 1}\n0000000000 65535 f \n${places.join('')}trailer\n`
     + `<< /Size ${all.length + 1} /Root 1 0 R >>\nstartxref\n${text.length}\n%%EOF\n`, 'latin1');
+}
+// What each stream of a file draws.
+const drawings = (output) => [...output.toString('latin1').matchAll(/\/Length (\d+)[^>]*>>\s*stream\r?\n/g)].map((found) => {
+  const bytes = output.subarray(found.index + found[0].length, found.index + found[0].length + Number(found[1]));
+  try { return inflateSync(bytes).toString('latin1'); } catch { return bytes.toString('latin1'); }
+});
+// The page's own drawing after an export of the given translations, by source text.
+async function exchanged(bytes, words) {
+  const source = (await load(bytes)).artifact.track;
+  const translations = source.units.filter((unit) => words[unit.source]).map(({ id, source: old }) => ({ id, font: 0, text: words[old] }));
+  assert.equal(translations.length, Object.keys(words).length, source.units.map((unit) => unit.source).join('|'));
+  const result = await write(bytes, source, translations);
+  assert.equal(result.status, 'ok');
+  const output = Buffer.from(result.artifact.file.data.bytes_base64, 'base64');
+  return { drawn: drawings(output).find((part) => /\/Overlay/.test(part)), file: output.toString('latin1'), texts: await texts(output) };
 }
 const texts = async (bytes) => (await load(bytes)).artifact.track.units.map((unit) => unit.source);
 
@@ -160,7 +182,8 @@ test('letters below the line are covered, and a rule below them stays', async ()
     + '] /FontDescriptor << /Type /FontDescriptor /FontName /Shallow /Flags 32 /FontBBox [0 -250 1000 900] /ItalicAngle 0'
     + ' /Ascent 880 /Descent -120 /CapHeight 733 /StemV 95 >> >>'), 'latin1');
   const below = async (text, before = '', change = (track) => track) => {
-    const bytes = shallow(page([[40, 500, 20, text]], { before })), source = change((await load(bytes)).artifact.track);
+    // In a form, whose letters stay, so there is a cover to measure.
+    const bytes = formed(shallow(page([], { before: `${before}/X Do\n`, objects: [form(`BT /F1 20 Tf 40 500 Td (${text}) Tj ET`)] }))), source = change((await load(bytes)).artifact.track);
     const unit = source.units.find((one) => one.source === text), [region] = unit.anchor.regions;
     const { artifact } = await write(bytes, source, [{ id: unit.id, font: 0, text: 'Neu' }]);
     const output = Buffer.from(artifact.file.data.bytes_base64, 'base64'), all = output.toString('latin1');
@@ -185,4 +208,41 @@ test('letters below the line are covered, and a rule below them stays', async ()
   near((await below('Language', '0 0 1 rg BT /F1 20 Tf 40 475 Td (\xDCBER) Tj ET 0 g\n')).cover, 5);
   // A place an earlier version measured holds the cover.
   near((await below('Language', '', (track) => { track.units[0].anchor.regions[0].height -= 260; return track; })).cover, 4.5);
+});
+
+const ONE = (content) => page([], { before: content });
+test('only the letters of the text leave a line, and what stays keeps its place', async () => {
+  // Two cells in one drawing step: the second starts 10 em after the first.
+  const cells = await exchanged(ONE('BT /F1 10 Tf 40 500 Td [(Pier) -10000 (Boats)] TJ 0 -20 Td (Below) Tj ET\n'), { Pier: 'Kai' });
+  assert.deepEqual(cells.texts, ['Kai', 'Boats', 'Below']);
+  // P 667, i 222, e 556 and r 333 make the room that is kept.
+  assert.match(cells.drawn, /\[-11778 <426f617473>\] TJ/);
+  assert.match(cells.drawn, /\/Span <<\/Lang \(de\)>> BDC[^]*Tj\nEMC\n\/F1 10 Tf 0 Tc 0 Tw 100 Tz 0 Ts 1 0 0 1 40 500 Tm\n\[-11778/);
+  // Words stay behind, so the file goes on naming the old language.
+  assert.doesNotMatch(cells.file, /\/Lang \(de\)>>[^]*\/Type \/Catalog|\/Type \/Catalog[^>]*\/Lang/);
+});
+
+test('every way to draw a text is taken out, with the settings it was drawn in', async () => {
+  const lines = [
+    ['Quoted', "BT /F1 10 Tf 40 TL 40 500 Td (First) Tj (Quoted) ' (Last) ' ET"],
+    ['Spaced words', 'BT /F1 10 Tf 40 TL 40 500 Td (First) Tj 2 0.5 (Spaced words) " (Last) \' ET'],
+    ['Bracket (a) b\u00FC', 'BT /F1 10 Tf 40 500 Td (First) Tj 0 -40 Td (Bracket \\(a\\) b\\374) Tj 0 -40 Td (Last) Tj ET'],
+    ['Scaled down', 'BT /F1 10 Tf 40 500 Td (First) Tj ET q 0.5 0 0 0.5 20 230 cm BT 90 Tz 1 Tc /F1 20 Tf 1 0 0 1 40 500 Tm (Scaled ) Tj <646F776E> Tj ET Q BT /F1 10 Tf 40 300 Td (Last) Tj ET'],
+    ['After a picture', 'BT /F1 10 Tf 40 500 Td (First) Tj ET q 9 0 0 9 300 300 cm BI /W 2 /H 1 /BPC 8 /CS /G ID (E EI Q BT /F1 10 Tf 40 460 Td (After a picture) Tj 0 -40 Td (Last) Tj ET'],
+  ];
+  for (const [old, content] of lines) {
+    const { texts: found, drawn } = await exchanged(ONE(`${content}\n`), { [old]: 'Neuer Text' });
+    assert.deepEqual(found, ['First', 'Neuer Text', 'Last'], old);
+    assert.doesNotMatch(drawn, / re\nf|h\nf/, old);
+  }
+});
+
+test('a text in a part the file uses more than once is covered, not taken out', async () => {
+  const bytes = formed(page([[40, 400, 12, 'Own words']], { before: '/X Do\n', objects: [form('BT /F1 12 Tf 40 500 Td (Repeated head) Tj ET')] }));
+  const source = (await load(bytes)).artifact.track;
+  const { artifact } = await write(bytes, source, source.units.map(({ id }) => ({ id, font: 0, text: 'Neu' })));
+  const parts = drawings(Buffer.from(artifact.file.data.bytes_base64, 'base64'));
+  assert.ok(parts.some((part) => part.includes('Repeated head')));
+  assert.ok(!parts.some((part) => part.includes('Own words')));
+  assert.ok(parts.some((part) => /\nf\n[^]*\/Span <<\/Lang \(de\)>> BDC/.test(part)));
 });

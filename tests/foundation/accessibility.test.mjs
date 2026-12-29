@@ -19,7 +19,7 @@ const evaluate = async (name, facts) => {
 };
 const unit = (id, hasTarget) => ({ id, key: '', documentId: '', sourceLength: 1, targetLength: 1, hasTarget, reviewed: false, approved: false });
 const paged = (document, units = [unit('a', true)]) => ({ scope: 'localization-units', locale: 'de-AT', units, document });
-const GOOD = { titled: true, titleShown: true, language: 'de', tagged: true, outline: true, pictures: 2, picturesWithoutText: 0, originalTextRemains: false };
+const GOOD = { titled: true, titleShown: true, language: 'de', tagged: true, outline: true, pictures: 2, picturesWithoutText: 0 };
 const cue = (id, text) => ({ id, index: 1, startTime: '0', endTime: '9', text, charCount: 1, lineCount: 1, maxLineLength: 1, gapToNext: null });
 const spoken = (texts, hasVideo = true) => ({ scope: 'subtitle-segments', language: 'de', hasVideo, segments: texts.map((text, i) => cue(`c${i}`, text)) });
 
@@ -52,10 +52,10 @@ for (const name of Object.keys(PACKAGES)) {
     assert.equal(good.status.language, 'pass');
     for (const rule of ['text', 'structure', 'title', 'pictures', 'contrast', 'order', 'parts']) assert.equal(good.status[rule], 'manual', rule);
     const bad = await evaluate(name, paged({ titled: false, titleShown: false, language: 'en', tagged: false, outline: false,
-      pictures: 2, picturesWithoutText: 1, originalTextRemains: true }));
-    for (const rule of ['text', 'structure', 'title', 'language', 'pictures']) assert.equal(bad.status[rule], 'fail', rule);
+      pictures: 2, picturesWithoutText: 1 }));
+    for (const rule of ['structure', 'title', 'pictures']) assert.equal(bad.status[rule], 'fail', rule);
     assert.equal(bad.failCount, 0);
-    assert.equal((await evaluate(name, paged({ ...GOOD, language: '' }))).status.language, 'fail');
+    assert.equal((await evaluate(name, paged({ ...GOOD, language: '' }))).status.language, 'manual');
   });
 
   test(`${name}: an unread file, an open question and a table leave the answer to a person`, async () => {

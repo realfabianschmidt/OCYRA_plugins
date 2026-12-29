@@ -1,5 +1,5 @@
 // Text pieces of a page become the units a translator works on: a line, or lines that wrap.
-import { box, meets, multiply, touches } from './page.js';
+import { at, box, meets, multiply, touches } from './page.js';
 
 const LETTER = /\p{L}/u;
 const ITEM = /^\s*(?:[-–—•·▪◦*‣]|\(?(?:\d{1,3}|[a-z])[.)])\s/iu;
@@ -236,9 +236,40 @@ export function pageUnits(page, content, base, sheet, drawn, readOnly) {
     const editable = !readOnly && first.straight && Boolean(look) && grounds.every((g) => g !== null && g === grounds[0]);
     units.push({ text, page, editable, regions, font: first.font, size: first.size, colour: look?.colour, ground: grounds[0],
       angle: first.angle, slots: unit.map((line, i) => ({ u: line.u, v: line.v, room: ends[i] - line.u })), room: right - unit.at(-1).u,
-      step: unit.length > 1 ? unit[1].v - unit[0].v : 1.2 * first.size, covers });
+      step: unit.length > 1 ? unit[1].v - unit[0].v : 1.2 * first.size, covers,
+      parts: unit.flatMap((line) => line.parts.map(({ text, u, v, end, size }) => ({ text, u, v, end, size }))) });
   }
   return units;
+}
+
+// Which letters of a page belong to which text: for each text drawn a map from letter to unit.
+// A unit is left out if the letters found are not exactly its own.
+export function lettersOf(units, texts) {
+  const found = units.map(() => ({ letters: '', at: [] }));
+  texts.forEach((state, i) => {
+    const m = multiply(state.m, state.tm);
+    let x = 0;
+    const places = state.glyphs.map((glyph) => {
+      const from = x;
+      x += typeof glyph === 'number' ? -glyph * state.size / 1000 : glyph.width * state.scale + (glyph.isSpace ? state.words : 0) + state.chars;
+      return typeof glyph === 'number' ? null : at(m, state.x + (from + 0.5 * glyph.width * state.scale) * state.h, state.y + state.rise);
+    });
+    const ends = [places.find(Boolean), places.findLast(Boolean)];
+    if (!ends[0] || !state.named || state.mode !== 0) return;
+    units.forEach((unit, k) => {
+      const [a, b] = ends.map((point) => turned(unit.angle, point));
+      const near = unit.parts.filter((part) => Math.abs(a[1] - part.v) < 0.1 * part.size + 0.01 && Math.abs(b[1] - part.v) < 0.1 * part.size + 0.01
+        && a[0] < part.end && b[0] > part.u);
+      if (!near.length) return;
+      places.forEach((point, n) => {
+        if (!point) return;
+        const [u] = turned(unit.angle, point);
+        if (near.some((part) => u > part.u && u < part.end)) { found[k].at.push([i, n]); found[k].letters += state.glyphs[n].unicode; }
+      });
+    });
+  });
+  const sorted = (text) => [...text.replace(/\s+/g, '')].sort().join('');
+  return found.map(({ letters, at }, k) => (at.length && sorted(letters) === sorted(units[k].parts.map((part) => part.text).join('')) ? at : null));
 }
 
 export const placeOf = (unit, u, v) => back(unit.angle, [u, v]);

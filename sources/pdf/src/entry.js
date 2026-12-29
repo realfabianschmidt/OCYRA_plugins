@@ -29,8 +29,8 @@ async function importFile(request) {
 const within = ([x0, y0, x1, y1], { x, y, width, height }) => [Math.max(x0, x / 100 - 0.9), Math.max(y0, y / 100 - 0.9),
   Math.min(x1, (x + width) / 100 + 0.9), Math.min(y1, (y + height) / 100 + 0.9)];
 
-async function exportFile({ artifact, write }) {
-  if (artifact?.target !== 'document-paged' || !write) throw new Refusal('invalid_input');
+async function exportFile({ artifact, language, write }) {
+  if (artifact?.target !== 'document-paged' || !write || typeof language !== 'string') throw new Refusal('invalid_input');
   const bytes = file(write.original), doc = await open(bytes);
   const known = new Map(artifact.track.units.map((unit) => [unit.id, unit]));
   // A page takes a while to read, and only the ones with a translation are written on.
@@ -51,10 +51,13 @@ async function exportFile({ artifact, write }) {
     } else if (text !== unit.text) throw new Refusal('unsupported_input', { item });
     ranges.push({ id, story: id, run: 0, start: 0, end: text.length });
   });
+  // The file names the new language as its own only if nothing in it stays in the old one.
+  const changed = new Set(jobs.map((job) => job.unit.id));
+  const whole = artifact.track.units.every((unit) => changed.has(unit.id));
   const used = [...new Set(jobs.map((job) => job.font))].sort((a, b) => a - b);
   const fonts = used.map((index) => ({ name: write.fonts[index].name, bytes: file(write.fonts[index].file) }));
   for (const job of jobs) job.font = used.indexOf(job.font);
-  const output = jobs.length ? await draw(doc, jobs, fonts) : bytes;
+  const output = jobs.length ? await draw(doc, jobs, fonts, language, whole) : bytes;
   return {
     revision: write.revision,
     sourceSha256: artifact.track.sourceSha256,

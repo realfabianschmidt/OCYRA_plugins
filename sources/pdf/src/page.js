@@ -101,8 +101,9 @@ const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OP
 
 // surfaces: { order, area, half, kind: 'fill'|'line'|'picture', colour, lines, evenOdd }
 // pieces:   { order, x, y, end, colour, font, plain }
+// texts:    what the page itself draws, not a form in it, with the settings it was drawn in
 export function walk(list, base, fontOf, budget) {
-  const surfaces = [], pieces = [], stack = [];
+  const surfaces = [], pieces = [], texts = [], stack = [];
   const everything = [-1e6, -1e6, 1e6, 1e6];
   let s = { m: base, fill: '#000000', opaque: true, tm: [1, 0, 0, 1, 0, 0], x: 0, y: 0, lx: 0, ly: 0,
     font: null, size: 0, line: 1, h: 1, chars: 0, words: 0, leading: 0, rise: 0, mode: 0 };
@@ -125,7 +126,7 @@ export function walk(list, base, fontOf, budget) {
         else if (key === 'LW') s.line = value;
         else if (key === 'SMask') s.mask = Boolean(value);
         else if (key === 'BM') s.blend = value !== 'source-over' && value !== 'Normal';
-        else if (key === 'Font') { s.font = value[0]; s.size = value[1]; }
+        else if (key === 'Font') { s.font = value[0]; s.size = value[1]; s.named = false; }
       }
       s.opaque = !s.ca && !s.mask && !s.blend;
     } else if (op === OPS.beginGroup || op === OPS.paintFormXObjectBegin) {
@@ -150,7 +151,7 @@ export function walk(list, base, fontOf, budget) {
     } else if (op === OPS.shadingFill) picture(order, everything);
     else if (PICTURES.has(op)) picture(order, box(corners([0, 0, 1, 1]).map(([x, y]) => at(s.m, x, y))));
     else if (op === OPS.beginText) { s.tm = [1, 0, 0, 1, 0, 0]; s.x = s.y = s.lx = s.ly = 0; }
-    else if (op === OPS.setFont) { s.font = a[0]; s.size = a[1]; }
+    else if (op === OPS.setFont) { s.font = a[0]; s.size = a[1]; s.named = true; }
     else if (op === OPS.setTextMatrix) { s.tm = a[0]?.length ? Array.from(a[0]) : a; s.x = s.y = s.lx = s.ly = 0; }
     else if (op === OPS.setCharSpacing) s.chars = a[0];
     else if (op === OPS.setWordSpacing) s.words = a[0];
@@ -170,10 +171,11 @@ export function walk(list, base, fontOf, budget) {
         if (typeof glyph === 'number') x -= glyph * s.size / 1000;
         else x += glyph.width * scale + (glyph.isSpace ? s.words : 0) + s.chars;
       }
+      if (depth === 0) texts.push({ ...s, order, glyphs: a[0], scale, after: s.x + x * s.h });
       s.x += x * s.h;
       pieces.push({ order, x: start[0], y: start[1], end: at(m, s.x, s.y + s.rise), font: s.font,
         colour: s.fill, plain: s.mode === 0 && s.opaque && s.fill !== null });
     }
   }
-  return { surfaces, pieces };
+  return { surfaces, pieces, texts };
 }
