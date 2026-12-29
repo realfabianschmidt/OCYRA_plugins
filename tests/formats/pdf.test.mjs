@@ -246,3 +246,50 @@ test('a text in a part the file uses more than once is covered, not taken out', 
   assert.ok(!parts.some((part) => part.includes('Own words')));
   assert.ok(parts.some((part) => /\nf\n[^]*\/Span <<\/Lang \(de\)>> BDC/.test(part)));
 });
+
+const HARBOUR = ['The harbour opens early in the morning and', 'closes late in the evening.'], EVENING = 'Der Hafen macht morgens sehr zeitig auf und schließt spät am Abend.';
+// A drawing of its own that begins with a cover.
+const COVERED = /^q\n1 1 1 rg\n[^]*h\nf[^]*Overlay/;
+const TWO = HARBOUR.join(' '), text = (y, line) => `BT /F1 12 Tf 40 ${y} Td (${line}) Tj ET\n`;
+test('each line stands where the old one stood, above its own ground and inside its own cut', async () => {
+  const ground = (y) => `1 1 0 rg 36 ${y - 4} 260 16 re f 0 g\n`;
+  const { drawn } = await exchanged(ONE(HARBOUR.map((line, i) => ground(500 - 16 * i) + text(500 - 16 * i, line)).join('')), { [TWO]: EVENING });
+  assert.match(drawn, /496 260 16 re f[^]*?Overlay[^]*?480 260 16 re f[^]*?Overlay/);
+  const cut = (y, wide) => `q 38 ${y - 4} ${wide} 16 re W n ${text(y, HARBOUR[(500 - y) / 16])}Q\n`;
+  const inside = await exchanged(ONE(cut(500, 300) + cut(484, 300)), { [TWO]: EVENING });
+  assert.match(inside.drawn, /496 300 16 re W n[^]*?Overlay[^]*?Q\nq 38 480 300 16 re W n[^]*?Overlay/);
+  // A third line, or one too wide, would be cut: the text is covered and drawn above all of it.
+  for (const long of [`${EVENING} ${EVENING}`, 'Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichen']) {
+    const beyond = await exchanged(ONE(cut(500, 238) + cut(484, 238)), { [TWO]: long });
+    assert.match(beyond.drawn, COVERED, long);
+  }
+});
+
+test('a part of the page never goes on saying the old text', async () => {
+  const own = { Departure: 'Abfahrt' };
+  const inline = await exchanged(ONE(`/Span <</MCID 3 /ActualText (Departure \\(\\)) /Lang (en)>> BDC\n${text(500, 'Departure')}EMC\n`), own);
+  assert.match(inline.drawn, /\/Span <<\/MCID 3 \/Lang \(en\)>> BDC/);
+  assert.doesNotMatch(inline.drawn, /ActualText/);
+  // It also says a text that stays: nothing is taken out.
+  const shared = `/Span <</ActualText (Departure 12)>> BDC\n${text(500, 'Departure')}${text(400, '12')}EMC\n`;
+  assert.match((await exchanged(ONE(shared), own)).drawn, COVERED);
+});
+
+test('the file names the new language only if nothing in it still speaks the old one', async () => {
+  const named = async (bytes) => {
+    const source = (await load(bytes)).artifact.track;
+    const { artifact } = await write(bytes, source, source.units.map(({ id }) => ({ id, text: 'Ankunft', font: 0 })));
+    return /\/Type \/Catalog[^]*?\/Lang \(de\)/.test(Buffer.from(artifact.file.data.bytes_base64, 'base64').toString('latin1'));
+  };
+  const both = text(500, 'Departure') + text(400, 'Arrival');
+  assert.equal(await named(ONE(both)), true);
+  assert.equal(await named(ONE(`${both}/Figure <</Alt (A boat)>> BDC\n10 10 20 20 re f\nEMC\n`)), false);
+  assert.equal(await named(page([[40, 400, 12, 'Own words']], { objects: ['<< /Type /StructElem /S /Figure /Alt (A boat) >>'] })), false);
+  assert.equal(await named(formed(page([[40, 400, 12, 'Own words']], { before: '/X Do\n', objects: [form('BT /F1 12 Tf 40 500 Td (Repeated head) Tj ET')] }))), false);
+});
+
+test('an operator behind a bracket stays an operator of its own', async () => {
+  const { drawn, texts: found } = await exchanged(ONE("BT 14 TL 40 500 Td /F1 12 Tf(Departure)' ET\n"), { Departure: 'Abfahrt' });
+  assert.match(drawn, /\/F1 12 Tf\nT\*\n/);
+  assert.deepEqual(found, ['Abfahrt']);
+});

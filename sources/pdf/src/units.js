@@ -237,12 +237,12 @@ export function pageUnits(page, content, base, sheet, drawn, readOnly) {
     units.push({ text, page, editable, regions, font: first.font, size: first.size, colour: look?.colour, ground: grounds[0],
       angle: first.angle, slots: unit.map((line, i) => ({ u: line.u, v: line.v, room: ends[i] - line.u })), room: right - unit.at(-1).u,
       step: unit.length > 1 ? unit[1].v - unit[0].v : 1.2 * first.size, covers,
-      parts: unit.flatMap((line) => line.parts.map(({ text, u, v, end, size }) => ({ text, u, v, end, size }))) });
+      parts: unit.flatMap((line, i) => line.parts.map(({ text, u, v, end, size }) => ({ text, u, v, end, size, line: i }))) });
   }
   return units;
 }
 
-// Which letters of a page belong to which text: for each text drawn a map from letter to unit.
+// Which letters of a page belong to which text, each as [text drawn, letter, line of the unit].
 // A unit is left out if the letters found are not exactly its own.
 export function lettersOf(units, texts) {
   const found = units.map(() => ({ letters: '', at: [] }));
@@ -264,7 +264,8 @@ export function lettersOf(units, texts) {
       places.forEach((point, n) => {
         if (!point) return;
         const [u] = turned(unit.angle, point);
-        if (near.some((part) => u > part.u && u < part.end)) { found[k].at.push([i, n]); found[k].letters += state.glyphs[n].unicode; }
+        const part = near.find((one) => u > one.u && u < one.end);
+        if (part) { found[k].at.push([i, n, part.line]); found[k].letters += state.glyphs[n].unicode; }
       });
     });
   });

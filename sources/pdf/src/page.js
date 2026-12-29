@@ -106,8 +106,8 @@ export function walk(list, base, fontOf, budget) {
   const surfaces = [], pieces = [], texts = [], stack = [];
   const everything = [-1e6, -1e6, 1e6, 1e6];
   let s = { m: base, fill: '#000000', opaque: true, tm: [1, 0, 0, 1, 0, 0], x: 0, y: 0, lx: 0, ly: 0,
-    font: null, size: 0, line: 1, h: 1, chars: 0, words: 0, leading: 0, rise: 0, mode: 0 };
-  let depth = 0;
+    font: null, size: 0, line: 1, h: 1, chars: 0, words: 0, leading: 0, rise: 0, mode: 0, clip: everything };
+  let depth = 0, clips = false;
   const save = () => { stack.push({ ...s }); };
   const restore = () => { if (stack.length) s = stack.pop(); };
   const picture = (order, area) => surfaces.push({ order, area, kind: 'picture', colour: null });
@@ -136,7 +136,13 @@ export function walk(list, base, fontOf, budget) {
     } else if (op === OPS.endGroup || op === OPS.paintFormXObjectEnd) { restore(); depth--; }
     else if (op === OPS.beginAnnotation) save();
     else if (op === OPS.endAnnotation) restore();
+    else if (op === OPS.clip || op === OPS.eoClip) clips = true;
     else if (op === OPS.constructPath) {
+      if (clips && a[2]) {
+        const [x0, y0, x1, y1] = box(corners(a[2]).map(([x, y]) => at(s.m, x, y)));
+        s.clip = [Math.max(s.clip[0], x0), Math.max(s.clip[1], y0), Math.min(s.clip[2], x1), Math.min(s.clip[3], y1)];
+      }
+      clips = false;
       const [paint, [data], bounds] = a, fills = FILLS.has(paint);
       if (!data || (!fills && !STROKES.has(paint))) continue;
       const area = bounds ? box(corners(bounds).map(([x, y]) => at(s.m, x, y))) : everything;

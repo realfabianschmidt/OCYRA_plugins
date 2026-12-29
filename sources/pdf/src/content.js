@@ -47,9 +47,39 @@ function pictureEnd(bytes, i) {
   throw new Error('content');
 }
 
-// Every text drawn by the page itself: { op, start, end, items, font, spacing }.
-export function shows(bytes) {
-  const out = [], fonts = [];
+// What a marked part says to a reader instead of what it draws.
+const SAYS = /\/(?:ActualText|Alt|E)(?![A-Za-z0-9])/;
+// The settings of a marked part without what it says, or null if that takes more than reading along.
+function silent(bytes, from, to) {
+  const out = [];
+  let i = from, kept = from, drop = -1;
+  // A value ends where the next one begins.
+  const next = (at) => { if (drop >= 0) { out.push(text(bytes, kept, drop)); kept = at; drop = -1; } };
+  let value = false, open = 0;
+  while (i < to) {
+    const c = bytes[i], start = i;
+    if (SPACE[c]) { i++; continue; }
+    if (c === 0x3c && bytes[i + 1] === 0x3c) { if (open++) return null; i += 2; continue; }
+    if (c === 0x3e) { next(start); i += 2; continue; }
+    if (c === 0x28) { [, i] = literal(bytes, i + 1); value = false; continue; }
+    if (c === 0x3c) { [, i] = hex(bytes, i + 1); value = false; continue; }
+    if (c === 0x5b || c === 0x5d) return null;
+    i++;
+    while (i < to && !ENDS[bytes[i]]) i++;
+    if (c !== 0x2f) { if (/^\d+$/.test(text(bytes, start, i)) || open) value = false; continue; }
+    if (!open || value) { value = false; continue; }
+    next(start);
+    value = true;
+    if (SAYS.test(text(bytes, start, i))) drop = start;
+  }
+  return open === 1 ? out.join('') + text(bytes, kept, to) : null;
+}
+
+// Every text drawn by the page itself: { op, start, end, items, font, spacing, marks }. `marks` are the
+// parts around it that say something of their own: { shows, silent }.
+export function shows(bytes, says = () => false) {
+  const out = [], fonts = [], marks = [];
+  out.marks = [];
   let i = 0, args = [], start = -1, font = null, list = null;
   const add = (value, from) => { if (list) list.push(value); else { if (!args.length) start = from; args.push(value); } };
   while (i < bytes.length) {
@@ -71,9 +101,18 @@ export function shows(bytes) {
       if (word === 'q') fonts.push(font);
       else if (word === 'Q') { if (fonts.length) font = fonts.pop(); }
       else if (word === 'Tf') font = args.at(-2)?.name ? `${args.at(-2).name} ${args.at(-1)} Tf` : null;
+      else if (word === 'BMC') marks.push(null);
+      else if (word === 'BDC') {
+        const last = args.at(-1), named = args.length === 2 && last?.name;
+        const speaks = named ? says(named.slice(1)) : SAYS.test(text(bytes, start, from));
+        const mark = speaks ? { start, end: from, shows: [], silent: named ? null : silent(bytes, start, from) } : null;
+        if (mark) out.marks.push(mark);
+        marks.push(mark);
+      } else if (word === 'EMC') marks.pop();
       else if (word === 'ID') i = pictureEnd(bytes, i + 1);
       else if (SHOWS.has(word)) {
         const last = args.at(-1), items = Array.isArray(last) ? last : [last];
+        for (const mark of marks) mark?.shows.push(out.length);
         out.push({ op: word, start: start < 0 ? from : start, end: i, font, items: items.filter((item) => typeof item === 'number' || item?.bytes),
           spacing: word === '"' ? `${args.at(-3)} Tw ${args.at(-2)} Tc ` : '' });
       }
@@ -98,11 +137,11 @@ function step(show, state) {
 }
 
 // Both readings side by side, or null where they differ: then nothing on the page can be taken out.
-export function paired(bytes, states) {
-  const found = shows(bytes);
+export function paired(bytes, states, says) {
+  const found = shows(bytes, says);
   if (found.length !== states.length) return null;
   const steps = found.map((show, i) => step(show, states[i]));
-  return steps.includes(null) ? null : found.map((show, i) => ({ ...show, step: steps[i], state: states[i] }));
+  return steps.includes(null) ? null : Object.assign(found.map((show, i) => ({ ...show, step: steps[i], state: states[i] })), { marks: found.marks });
 }
 
 // Puts back every setting a new text changed, and the place `x` where the old one goes on.
@@ -136,15 +175,17 @@ function changed(show, gone, added) {
   return lines.join('\n');
 }
 
-// `gone`: for each text the letters to take out; `added`: what is drawn in their place, by letter.
-export function rewritten(bytes, pairs, gone, added) {
+// `gone`: for each text the letters to take out; `added`: what is drawn in their place, by letter. A mark
+// among `marks` says nothing any more.
+export function rewritten(bytes, pairs, gone, added, marks) {
   const pieces = [];
   let from = 0;
-  pairs.forEach((show, i) => {
-    if (!gone.has(i)) return;
-    pieces.push(bytes.subarray(from, show.start), Uint8Array.from(`${changed(show, gone.get(i), added.get(i) ?? new Map())}\n`, (c) => c.charCodeAt(0)));
-    from = show.end;
-  });
+  const places = [...pairs.flatMap((show, i) => (gone.has(i) ? [{ ...show, text: () => `\n${changed(show, gone.get(i), added.get(i) ?? new Map())}\n` }] : [])),
+    ...marks.map((mark) => ({ ...mark, text: () => mark.silent }))].sort((a, b) => a.start - b.start);
+  for (const place of places) {
+    pieces.push(bytes.subarray(from, place.start), Uint8Array.from(place.text(), (c) => c.charCodeAt(0)));
+    from = place.end;
+  }
   pieces.push(bytes.subarray(from));
   const out = new Uint8Array(pieces.reduce((n, piece) => n + piece.length, 0));
   let at = 0;
