@@ -28,9 +28,11 @@ const known = (value, answer) => (value === null || value === undefined ? 'manua
 const SOUND = /\[[^\]]+\]|\([^)]+\)|[\u266A\u266B]/u;
 
 const DOCUMENT = {
-  text: (d) => known(d.originalTextRemains, (remains) => (remains ? 'fail' : 'pass')),
+  // Headers, picture texts and the like can still be in the old language.
+  text: (d) => known(d.originalTextRemains, (remains) => (remains ? 'fail' : 'manual')),
   title: (d) => known(d.titled, (titled) => (titled ? 'manual' : 'fail')),
-  shown: (d) => known(d.titleShown, (shown) => (shown ? 'pass' : 'fail')),
+  // Without a title there is none to show.
+  shown: (d) => known(d.titleShown, (shown) => (shown && d.titled !== false ? 'pass' : 'fail')),
   language: (d, locale) => known(d.language, (tag) => (tag && primary(tag) === primary(locale) ? 'pass' : 'fail')),
   // Marks can be there and wrong, and a title or a description can say nothing.
   structure: (d) => known(d.tagged, (tagged) => (tagged ? 'manual' : 'fail')),

@@ -50,8 +50,7 @@ for (const name of Object.keys(PACKAGES)) {
     const good = await evaluate(name, paged(GOOD));
     assert.deepEqual(Object.values(good.status).filter((status) => status === 'fail' || status === 'warn'), []);
     assert.equal(good.status.language, 'pass');
-    assert.equal(good.status.text, 'pass');
-    for (const rule of ['structure', 'title', 'pictures', 'contrast', 'order', 'parts']) assert.equal(good.status[rule], 'manual', rule);
+    for (const rule of ['text', 'structure', 'title', 'pictures', 'contrast', 'order', 'parts']) assert.equal(good.status[rule], 'manual', rule);
     const bad = await evaluate(name, paged({ titled: false, titleShown: false, language: 'en', tagged: false, outline: false,
       pictures: 2, picturesWithoutText: 1, originalTextRemains: true }));
     for (const rule of ['text', 'structure', 'title', 'language', 'pictures']) assert.equal(bad.status[rule], 'fail', rule);
@@ -92,4 +91,9 @@ test('the act looks at subtitles too, and documents says that it does not', asyn
   assert.equal((await evaluate('eaa', spoken([]))).status.captions, 'fail');
   const other = await evaluate('documents', spoken(['Hello', ' ']));
   assert.deepEqual([other.failCount, new Set(Object.values(other.status))], [0, new Set(['na'])]);
+});
+
+test('a title nobody gave is not shown either', async () => {
+  assert.equal((await evaluate('documents', paged(GOOD))).status.shown, 'pass');
+  assert.equal((await evaluate('documents', paged({ ...GOOD, titled: false }))).status.shown, 'fail');
 });
