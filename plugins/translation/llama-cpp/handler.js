@@ -262,10 +262,12 @@ async function ask(request, host, items, terms) {
 
 const translate = translator(async (request, host) => (items, terms) => ask(request, host, items, terms));
 
-// It starts and says what it is. The model was checked when it was loaded.
+// One short text of its own through the chosen model: a file of the user's own may be broken or no
+// language model at all, and only the model itself can tell.
 async function check(_settings, host) {
-  const { code, stdout, stderr = '' } = await start(host, ['--version']);
-  if (code !== 0 || !/version/i.test(stdout + stderr)) reject('provider_rejected');
+  const [said] = await ask({ sourceLanguage: 'en', targetLanguage: 'de', settings: {} }, host,
+    [{ text: 'Good morning.', source: 'Good morning.', context: '', codes: [], coded: false }], []);
+  if (said === null) reject('provider_rejected');
 }
 
 export default answer(translate, check);

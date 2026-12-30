@@ -72,8 +72,16 @@ test('a program that is stopped or fails ends with a closed code without content
   assert.deepEqual(bad, failure('invalid_input'));
 });
 
-test('its test starts the program without a model', async () => {
-  const fake = host([], [], [{ code: 0, stdout: '', stderr: 'version: 1.2.0' }]);
-  assert.deepEqual(await run({ operation: 'test', settings: {} }, fake), { status: 'ok', artifact: {} });
-  assert.deepEqual(fake.ran, [{ arguments: ['--version'] }]);
+test('its test asks the chosen model for one short text, and a model that cannot answer fails it', async () => {
+  const check = async (ran) => {
+    const fake = host([], [], [ran]);
+    return { result: await run({ operation: 'test', settings: {} }, fake), fake };
+  };
+  const { result, fake } = await check(said('Guten Morgen.'));
+  assert.deepEqual(result, { status: 'ok', artifact: {} });
+  assert.equal(fake.ran.length, 1);
+  assert.deepEqual(after(fake.ran[0], '-m'), { model: 'model.gguf' });
+  for (const bad of [{ code: 1, stdout: '', stderr: 'failed to load model' }, printed(''), printed('{"1":""}')]) {
+    assert.deepEqual((await check(bad)).result, failure('provider_rejected'));
+  }
 });
