@@ -1,0 +1,9 @@
+{
+  "audio": {
+    "id": "audio-1",
+    "mediaType": "audio/wav",
+    "byteLength": 512044,
+    "durationTicks": "4064256000000"
+  },
+  "settings": {}
+}

@@ -1,0 +1,57 @@
+{
+  "name": "a real answer of the program",
+  "request": {
+    "$json": "speakers.request.json"
+  },
+  "program": [
+    {
+      "asks": {
+        "arguments": [
+          {
+            "before": "--segmentation.pyannote-model=",
+            "model": "segmentation.onnx"
+          },
+          {
+            "before": "--embedding.model=",
+            "model": "embedding.onnx"
+          },
+          "--segmentation.pyannote-window-shift-ratio=0.1",
+          "--clustering.cluster-threshold=0.8",
+          "--segmentation.num-threads=4",
+          "--embedding.num-threads=4",
+          "--print-args=false",
+          {
+            "audio": "audio-1"
+          }
+        ]
+      },
+      "stdout": "Started\n1.583 -- 3.406 speaker_00\n4.402 -- 6.460 speaker_00\n9.346 -- 11.472 speaker_01\n12.164 -- 14.645 speaker_01\n"
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "turns": [
+        {
+          "startTicks": "402107328000",
+          "endTicks": "865178496000",
+          "speaker": "speaker_00"
+        },
+        {
+          "startTicks": "1118178432000",
+          "endTicks": "1640943360000",
+          "speaker": "speaker_00"
+        },
+        {
+          "startTicks": "2374033536000",
+          "endTicks": "2914071552000",
+          "speaker": "speaker_01"
+        },
+        {
+          "startTicks": "3089850624000",
+          "endTicks": "3720064320000",
+          "speaker": "speaker_01"
+        }
+      ]
+    }
+  }
+}

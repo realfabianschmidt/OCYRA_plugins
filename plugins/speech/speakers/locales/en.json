@@ -1,0 +1,4 @@
+{
+  "title": "Speaker recognition",
+  "description": "Hears who speaks when in a recording, on this computer, and joins it with the transcript. The app downloads the program and the models; nothing else has to be installed. Nothing leaves the computer."
+}

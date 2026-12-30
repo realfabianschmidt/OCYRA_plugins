@@ -1,0 +1,5 @@
+Started
+1.583 -- 3.406 speaker_00
+4.402 -- 6.460 speaker_00
+9.346 -- 11.472 speaker_01
+12.164 -- 14.645 speaker_01

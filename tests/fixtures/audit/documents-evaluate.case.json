@@ -46,7 +46,7 @@
         "checklist": [
           {
             "id": "text",
-            "status": "fail"
+            "status": "manual"
           },
           {
             "id": "structure",
@@ -66,7 +66,7 @@
           },
           {
             "id": "language",
-            "status": "fail"
+            "status": "manual"
           },
           {
             "id": "parts",

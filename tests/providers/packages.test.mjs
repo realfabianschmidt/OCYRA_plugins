@@ -14,8 +14,11 @@ const REACH = {
   'translation-plugin-ollama': { kind: 'host.local', ports: [11434] },
   'speech-plugin-whisper-cpp': { kind: 'host.local', ports: [8080, 8178] },
   'speech-plugin-parakeet': { kind: 'host.program' },
+  'speech-plugin-speakers': { kind: 'host.program' },
   'translation-plugin-llama-cpp': { kind: 'host.program' },
 };
+// It hears a whole recording in one call and gives turns, not text.
+const VOICES = 'speakers';
 const packages = ['translation', 'speech'].flatMap((family) => (existsSync(join('plugins', family))
   ? readdirSync(join('plugins', family)).map((name) => ({ family, name, directory: join('plugins', family, name) })) : []));
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -24,25 +27,25 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
   assert.ok(packages.length);
   for (const { family, name, directory } of packages) {
     const manifest = read(join(directory, 'manifest.json'));
-    const speech = family === 'speech';
+    const speech = family === 'speech', whole = name === VOICES;
     assert.ok(Object.keys(manifest).every((key) => KEYS.includes(key)), name);
     assert.equal(manifest.id, `${family}-plugin-${name}`);
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
     assert.equal(manifest.plugin_api_version, 1);
     assert.deepEqual([manifest.role, manifest.family, manifest.runtime],
-      [speech ? 'speech.transcription' : 'translation', family, { mode: 'quickjs' }]);
+      [whole ? 'speech.diarization' : speech ? 'speech.transcription' : 'translation', family, { mode: 'quickjs' }]);
     assert.ok(existsSync(join(directory, manifest.entry)));
     assert.deepEqual(manifest.capabilities[0], REACH[manifest.id]);
     assert.deepEqual(manifest.capabilities.slice(1), speech ? [] : [{ kind: 'host.terminology' }]);
     assert.deepEqual(Object.keys(manifest.limits).sort(), [...LIMITS].sort());
     assert.ok(Object.values(manifest.limits).every((value) => Number.isSafeInteger(value) && value > 0));
-    assert.ok(manifest.limits.timeoutMs <= 600000 && manifest.limits.memoryBytes <= 256 * 1024 * 1024);
+    assert.ok(manifest.limits.timeoutMs <= (whole ? 3600000 : 600000) && manifest.limits.memoryBytes <= 256 * 1024 * 1024);
     assert.equal(Boolean(manifest.audioInput), speech);
     if (speech) {
       const { mediaTypes, maxBytes, maxDurationMs } = manifest.audioInput;
       assert.deepEqual(mediaTypes, ['audio/wav']);
-      assert.ok(maxBytes >= 400000 && maxBytes <= 64 * 1024 * 1024);
-      assert.ok(maxDurationMs >= 10000 && maxDurationMs <= 3600000);
+      assert.ok(maxBytes >= 400000 && maxBytes <= (whole ? 256 : 64) * 1024 * 1024);
+      assert.ok(maxDurationMs >= 10000 && maxDurationMs <= (whole ? 8100000 : 3600000));
     }
     // What a package loads runs on both systems, comes from one state of one place, and names its licence.
     assert.equal(Boolean(manifest.engine), REACH[manifest.id].kind === 'host.program');
@@ -89,7 +92,7 @@ test('shared provider, speech and model preludes are identical', () => {
   const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
   for (const [start, end, members] of [
     ['// ---- shared provider prelude', '// ---- end of shared prelude ----', packages],
-    ['// ---- shared speech prelude', '// ---- end of speech prelude ----', packages.filter((item) => item.family === 'speech')],
+    ['// ---- shared speech prelude', '// ---- end of speech prelude ----', packages.filter((item) => item.family === 'speech' && item.name !== VOICES)],
     ['// ---- shared model prelude', '// ---- end of model prelude ----',
       packages.filter((item) => ['ollama', 'llama-cpp'].includes(item.name))],
   ]) {

@@ -1,0 +1,4 @@
+{
+  "title": "Reconnaissance des locuteurs",
+  "description": "Repère sur cet ordinateur qui parle et quand dans un enregistrement, et l’associe à la transcription. L’application télécharge le programme et les modèles ; rien d’autre n’est à installer. Rien ne quitte l’ordinateur."
+}
