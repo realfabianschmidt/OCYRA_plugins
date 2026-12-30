@@ -1,0 +1,48 @@
+{
+  "name": "two texts with a term and a note",
+  "request": {
+    "sourceLanguage": "en-US",
+    "targetLanguage": "de",
+    "units": [
+      {
+        "id": "a",
+        "source": "Open the account"
+      },
+      {
+        "id": "b",
+        "source": " File\n",
+        "context": "A menu",
+        "maxLength": 12
+      }
+    ]
+  },
+  "terms": [
+    {
+      "term": "account",
+      "translation": "Konto",
+      "forbidden": [
+        "Account"
+      ],
+      "caseSensitive": false
+    }
+  ],
+  "program": [
+    {
+      "stdout": "{\"1\":\"Konto öffnen\",\"2\":\" Datei \"} [end of text]\n\n\n"
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "targets": [
+        {
+          "unitId": "a",
+          "text": "Konto öffnen"
+        },
+        {
+          "unitId": "b",
+          "text": " Datei\n"
+        }
+      ]
+    }
+  }
+}

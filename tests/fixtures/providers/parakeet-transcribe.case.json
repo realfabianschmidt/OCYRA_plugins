@@ -1,0 +1,95 @@
+{
+  "name": "a real answer of the program",
+  "request": {
+    "$json": "speech.request.json"
+  },
+  "program": [
+    {
+      "asks": {
+        "arguments": [
+          {
+            "before": "--encoder=",
+            "model": "encoder.int8.onnx"
+          },
+          {
+            "before": "--decoder=",
+            "model": "decoder.int8.onnx"
+          },
+          {
+            "before": "--joiner=",
+            "model": "joiner.int8.onnx"
+          },
+          {
+            "before": "--tokens=",
+            "model": "tokens.txt"
+          },
+          "--model-type=nemo_transducer",
+          "--num-threads=4",
+          "--print-args=false",
+          {
+            "audio": "audio-1"
+          }
+        ]
+      },
+      "stdout": "{\"lang\": \"\", \"lang_probs\": [], \"emotion\": \"\", \"event\": \"\", \"text\": \"Alles hat ein Ende, nur die Wurst hat zwei.\", \"timestamps\": [0.00, 0.24, 0.40, 0.64, 0.80, 0.96, 1.12, 1.28, 1.44, 1.68, 1.84, 2.00, 2.16, 2.32, 2.40, 2.56], \"durations\": [0.24, 0.16, 0.24, 0.16, 0.16, 0.16, 0.16, 0.16, 0.24, 0.16, 0.16, 0.16, 0.16, 0.08, 0.16, 0.08], \"tokens\":[\" Al\", \"les\", \" hat\", \" ein\", \" En\", \"de\", \",\", \" nur\", \" die\", \" W\", \"ur\", \"st\", \" hat\", \" zwe\", \"i\", \".\"], \"ys_log_probs\": [-0.000054, -0.000031, -0.000059, -0.000016, -0.000382, 0.000000, -0.001536, -0.000321, -0.000346, -0.000075, -0.000022, -0.000002, -0.000048, -0.070188, -0.013312, -0.006538], \"words\": []}\n"
+    }
+  ],
+  "expect": {
+    "artifact": {
+      "segments": [
+        {
+          "startTicks": "0",
+          "endTicks": "650280960000",
+          "text": "Alles hat ein Ende, nur die Wurst hat zwei.",
+          "words": [
+            {
+              "startTicks": "0",
+              "endTicks": "101606400000",
+              "text": "Alles"
+            },
+            {
+              "startTicks": "101606400000",
+              "endTicks": "162570240000",
+              "text": "hat"
+            },
+            {
+              "startTicks": "162570240000",
+              "endTicks": "203212800000",
+              "text": "ein"
+            },
+            {
+              "startTicks": "203212800000",
+              "endTicks": "284497920000",
+              "text": "Ende,"
+            },
+            {
+              "startTicks": "325140480000",
+              "endTicks": "365783040000",
+              "text": "nur"
+            },
+            {
+              "startTicks": "365783040000",
+              "endTicks": "426746880000",
+              "text": "die"
+            },
+            {
+              "startTicks": "426746880000",
+              "endTicks": "548674560000",
+              "text": "Wurst"
+            },
+            {
+              "startTicks": "548674560000",
+              "endTicks": "589317120000",
+              "text": "hat"
+            },
+            {
+              "startTicks": "589317120000",
+              "endTicks": "650280960000",
+              "text": "zwei."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

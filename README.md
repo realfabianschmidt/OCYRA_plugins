@@ -19,7 +19,8 @@ marks, and makes no accessibility or standards claim.
 plugins/audit/documents (WCAG 2.1 AA and PDF/UA-1) and plugins/audit/eaa (EN 301 549 V3.2.1, behind the European
 Accessibility Act) say what a program can tell and leave the rest to a person; neither claims conformity. Below the
 line "From here on" their handlers are the same, and a test keeps them so. See the app's docs/briefs/156-accessibility-audits.md.
-Provider packages: DeepL and Voxtral (cloud), Ollama and whisper.cpp (programs on this computer); see docs/briefs/86-provider-packages.md.
+Provider packages: DeepL and Voxtral (cloud), Ollama and whisper.cpp (programs on this computer that the user starts); see docs/briefs/86-provider-packages.md.
+llama.cpp and Parakeet bring their program and models along: the app loads them on request and runs them in its sandbox (brief 157 of the app).
 
 Run npm run verify, then npm run test:reference -- --reference <app GP02 directory>.
 Also npm run test:reference:gp03 -- --reference <app GP03 directory>. The reference path is an explicit checkout argument; no app source is copied here.

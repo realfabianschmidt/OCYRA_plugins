@@ -6,13 +6,15 @@ import test from 'node:test';
 // Mirrors the Rust PluginManifestV1 rules for a provider package, as tests/formats/packages.test.mjs
 // does for format packages.
 const KEYS = ['id', 'name', 'version', 'plugin_api_version', 'role', 'runtime', 'entry', 'testable', 'capabilities', 'limits',
-  'description', 'family', 'settings_schema', 'audioInput', 'locales'];
+  'description', 'family', 'settings_schema', 'audioInput', 'engine', 'locales'];
 const LIMITS = ['maxBatchItems', 'maxInputBytes', 'maxOutputBytes', 'timeoutMs', 'memoryBytes'];
 const REACH = {
   'translation-plugin-deepl': { kind: 'host.http', hosts: ['api.deepl.com', 'api-free.deepl.com'] },
   'speech-plugin-voxtral': { kind: 'host.http', hosts: ['api.mistral.ai'] },
   'translation-plugin-ollama': { kind: 'host.local', ports: [11434] },
   'speech-plugin-whisper-cpp': { kind: 'host.local', ports: [8080, 8178] },
+  'speech-plugin-parakeet': { kind: 'host.program' },
+  'translation-plugin-llama-cpp': { kind: 'host.program' },
 };
 const packages = ['translation', 'speech'].flatMap((family) => (existsSync(join('plugins', family))
   ? readdirSync(join('plugins', family)).map((name) => ({ family, name, directory: join('plugins', family, name) })) : []));
@@ -42,11 +44,24 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
       assert.ok(maxBytes >= 400000 && maxBytes <= 64 * 1024 * 1024);
       assert.ok(maxDurationMs >= 10000 && maxDurationMs <= 3600000);
     }
+    // What a package loads runs on both systems, comes from one state of one place, and names its licence.
+    assert.equal(Boolean(manifest.engine), REACH[manifest.id].kind === 'host.program');
+    if (manifest.engine) {
+      const { programs, models } = manifest.engine;
+      assert.deepEqual([...new Set(programs.map((item) => item.system))].sort(), ['aarch64-apple-darwin', 'x86_64-pc-windows-msvc']);
+      const downloads = [...programs.flatMap((item) => item.archives), ...models.flatMap((item) => item.files)].map((item) => item.download);
+      for (const { url, bytes, sha256, licence } of downloads) {
+        assert.match(url, /^https:\/\/(github\.com\/[^?#]+\/releases\/download\/[^/]+|huggingface\.co\/[^?#]+\/resolve\/[0-9a-f]{40})\/[^/?#]+$/);
+        assert.ok(Number.isSafeInteger(bytes) && bytes > 0 && /^[0-9a-f]{64}$/.test(sha256));
+        assert.ok(['Apache-2.0', 'MIT', 'CC-BY-4.0'].includes(licence), licence);
+      }
+      assert.equal(new Set(models.map((item) => item.files.map((file) => file.name).join())).size, 1);
+    }
     const keys = manifest.settings_schema.map((field) => field.key);
     assert.equal(new Set(keys).size, keys.length);
     const secrets = manifest.settings_schema.filter((field) => field.schema.secret);
     assert.deepEqual(secrets.map((field) => [field.key, field.required, 'default' in field.schema]), 
-      REACH[manifest.id].kind === 'host.local' ? [] : [['apiKey', true, false]]);
+      REACH[manifest.id].kind !== 'host.http' ? [] : [['apiKey', true, false]]);
     for (const field of manifest.settings_schema) {
       if (field.schema.type === 'enum') assert.ok(field.schema.values.includes(field.schema.default), field.key);
       if (field.credential) assert.ok(field.schema.secret && !field.credential.prefix.startsWith(' '));
@@ -70,11 +85,13 @@ test('every provider package has a valid v1 manifest, declared hosts and EN/DE/F
 });
 
 // The packages cannot import a shared module, so each carries a copy of its prelude. Keep the copies equal.
-test('shared provider and speech preludes are identical', () => {
+test('shared provider, speech and model preludes are identical', () => {
   const section = (source, start, end) => source.slice(source.indexOf(start), source.indexOf(end));
   for (const [start, end, members] of [
     ['// ---- shared provider prelude', '// ---- end of shared prelude ----', packages],
     ['// ---- shared speech prelude', '// ---- end of speech prelude ----', packages.filter((item) => item.family === 'speech')],
+    ['// ---- shared model prelude', '// ---- end of model prelude ----',
+      packages.filter((item) => ['ollama', 'llama-cpp'].includes(item.name))],
   ]) {
     const preludes = members.map(({ name, directory }) => {
       const text = section(readFileSync(join(directory, 'handler.js'), 'utf8'), start, end);

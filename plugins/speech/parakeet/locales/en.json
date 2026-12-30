@@ -1,0 +1,5 @@
+{
+  "title": "Parakeet",
+  "description": "Transcribe on this computer, in 25 European languages, with NVIDIA's Parakeet model. The app downloads the program and the model; nothing else has to be installed. Nothing leaves the computer.",
+  "setting.language": "Spoken language (ISO 639 code, empty for the project's)"
+}

@@ -8,7 +8,7 @@ import { zip } from './zip.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = ['subrip', 'webvtt', 'ass', 'sbv', 'sami', 'microdvd', 'xliff', 'csv', 'i18n-json', 'tmx', 'glossary-csv', 'pdf', 'docx', 'xlsx']
-  .map((name) => `plugins/format/${name}`).concat('plugins/translation/deepl', 'plugins/translation/ollama', 'plugins/speech/voxtral', 'plugins/speech/whisper-cpp', 'plugins/audit/documents', 'plugins/audit/eaa', 'plugins/audit/foundation-policy', 'plugins/audit/foundation-adapter');
+  .map((name) => `plugins/format/${name}`).concat('plugins/translation/deepl', 'plugins/translation/ollama', 'plugins/translation/llama-cpp', 'plugins/speech/voxtral', 'plugins/speech/whisper-cpp', 'plugins/speech/parakeet', 'plugins/audit/documents', 'plugins/audit/eaa', 'plugins/audit/foundation-policy', 'plugins/audit/foundation-adapter');
 /** Every package but the synthetic fixtures of the app's own tests. */
 export const PUBLISHED = PACKAGES.filter((path) => !path.includes('/foundation-'));
 const DOMAIN = Buffer.from('catalog-signature-v1\0');

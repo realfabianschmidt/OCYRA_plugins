@@ -1,0 +1,20 @@
+{
+  "name": "the program starts and says what it is",
+  "operation": "test",
+  "request": {
+    "settings": {}
+  },
+  "program": [
+    {
+      "asks": {
+        "arguments": [
+          "--version"
+        ]
+      },
+      "stdout": "version: 1.2.0-dev (build 13805, commit 7bbd21307)\n"
+    }
+  ],
+  "expect": {
+    "artifact": {}
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "the program starts and says what it is",
+  "operation": "test",
+  "request": {
+    "settings": {}
+  },
+  "program": [
+    {
+      "asks": {
+        "arguments": [
+          "--help"
+        ]
+      },
+      "code": 1,
+      "stderr": "Speech recognition using non-streaming models with sherpa-onnx."
+    }
+  ],
+  "expect": {
+    "artifact": {}
+  }
+}

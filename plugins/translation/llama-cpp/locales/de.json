@@ -1,0 +1,9 @@
+{
+  "title": "llama.cpp",
+  "description": "Auf diesem Computer mit einem Sprachmodell übersetzen. Die App lädt Programm und Modell; mehr muss nicht installiert werden. Auch ein anderes Modell geht, als GGUF-Datei. Nichts verlässt den Computer.",
+  "setting.formality": "Anrede",
+  "setting.formality.default": "Wie der Text es nahelegt",
+  "setting.formality.formal": "Sie",
+  "setting.formality.informal": "Du",
+  "setting.terminology": "Passende Begriffe verwenden"
+}

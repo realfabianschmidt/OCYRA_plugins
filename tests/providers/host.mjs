@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs';
 
 export const fixture = (name) => JSON.parse(readFileSync(new URL(`../fixtures/providers/${name}`, import.meta.url), 'utf8'));
 
-export function host(responses, terms = []) {
-  const seen = [], asked = [];
+export function host(responses, terms = [], runs = []) {
+  const seen = [], asked = [], ran = [];
   return {
     seen,
     asked,
+    ran,
+    program: async (request) => {
+      ran.push(request);
+      const next = typeof runs === 'function' ? runs(request, ran.length - 1) : runs[ran.length - 1];
+      if (next === undefined || next instanceof Error) throw next ?? null;
+      return next;
+    },
     http: async (request) => {
       seen.push(request);
       const next = typeof responses === 'function' ? responses(request, seen.length - 1) : responses[seen.length - 1];

@@ -1,0 +1,9 @@
+{
+  "title": "llama.cpp",
+  "description": "Traduire sur cet ordinateur avec un modèle de langue. L’application télécharge le programme et le modèle ; rien d’autre n’est à installer. Un autre modèle convient aussi, en fichier GGUF. Rien ne quitte l’ordinateur.",
+  "setting.formality": "Tutoiement ou vouvoiement",
+  "setting.formality.default": "Selon le texte",
+  "setting.formality.formal": "Vouvoiement",
+  "setting.formality.informal": "Tutoiement",
+  "setting.terminology": "Utiliser les termes correspondants"
+}

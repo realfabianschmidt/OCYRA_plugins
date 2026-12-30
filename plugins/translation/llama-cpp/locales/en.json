@@ -1,0 +1,9 @@
+{
+  "title": "llama.cpp",
+  "description": "Translate on this computer with a language model. The app downloads the program and the model; nothing else has to be installed. Another model works too, as a GGUF file. Nothing leaves the computer.",
+  "setting.formality": "Form of address",
+  "setting.terminology": "Use matching terms",
+  "setting.formality.default": "As the text suggests",
+  "setting.formality.formal": "Formal",
+  "setting.formality.informal": "Informal"
+}

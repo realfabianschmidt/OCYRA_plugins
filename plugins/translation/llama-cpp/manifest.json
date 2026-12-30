@@ -1,0 +1,131 @@
+{
+  "id": "translation-plugin-llama-cpp",
+  "name": "llama.cpp",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "translation",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "testable": true,
+  "capabilities": [
+    {
+      "kind": "host.program"
+    },
+    {
+      "kind": "host.terminology"
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 40,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Translate on this computer with a language model. The app downloads the program and the model; nothing else has to be installed. Another model works too, as a GGUF file. Nothing leaves the computer.",
+  "family": "translation",
+  "settings_schema": [
+    {
+      "key": "formality",
+      "label": "Form of address",
+      "required": false,
+      "schema": {
+        "type": "enum",
+        "values": [
+          "default",
+          "formal",
+          "informal"
+        ],
+        "default": "default"
+      }
+    },
+    {
+      "key": "terminology",
+      "label": "Use matching terms",
+      "required": false,
+      "schema": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  ],
+  "engine": {
+    "programs": [
+      {
+        "system": "x86_64-pc-windows-msvc",
+        "archives": [
+          {
+            "kind": "zip",
+            "download": {
+              "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13805/llama-b13805-bin-win-vulkan-x64.zip",
+              "bytes": 31227265,
+              "sha256": "e1a5108f431c6aa7547f0b26a6470044854f774dbb8fc7f61ae4b87241736241",
+              "licence": "MIT"
+            }
+          }
+        ],
+        "start": "llama-completion.exe"
+      },
+      {
+        "system": "aarch64-apple-darwin",
+        "archives": [
+          {
+            "kind": "tar.gz",
+            "download": {
+              "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13805/llama-b13805-bin-macos-arm64.tar.gz",
+              "bytes": 17971972,
+              "sha256": "5b5650479549b1f7d0d0a72d3155908a367d853402b3793b78609d8e15c6841b",
+              "licence": "MIT"
+            }
+          }
+        ],
+        "start": "llama-b13805/llama-completion"
+      }
+    ],
+    "models": [
+      {
+        "id": "gemma-4-e4b",
+        "name": "Gemma 4 E4B",
+        "memoryBytes": 8000000000,
+        "files": [
+          {
+            "name": "model.gguf",
+            "download": {
+              "url": "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/gemma-4-E4B-it-Q4_0.gguf",
+              "bytes": 4590807392,
+              "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+              "licence": "Apache-2.0"
+            }
+          }
+        ]
+      },
+      {
+        "id": "ministral-3-3b",
+        "name": "Ministral 3 3B",
+        "memoryBytes": 6000000000,
+        "files": [
+          {
+            "name": "model.gguf",
+            "download": {
+              "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+              "bytes": 2147023008,
+              "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+              "licence": "Apache-2.0"
+            }
+          }
+        ]
+      }
+    ],
+    "ownModel": {
+      "name": "model.gguf",
+      "extension": "gguf"
+    }
+  },
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

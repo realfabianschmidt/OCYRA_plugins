@@ -1,0 +1,131 @@
+{
+  "id": "speech-plugin-parakeet",
+  "name": "Parakeet",
+  "version": "0.1.0",
+  "plugin_api_version": 1,
+  "role": "speech.transcription",
+  "runtime": {
+    "mode": "quickjs"
+  },
+  "entry": "handler.js",
+  "testable": true,
+  "capabilities": [
+    {
+      "kind": "host.program"
+    }
+  ],
+  "limits": {
+    "maxBatchItems": 1,
+    "maxInputBytes": 8388608,
+    "maxOutputBytes": 8388608,
+    "timeoutMs": 600000,
+    "memoryBytes": 134217728
+  },
+  "description": "Transcribe on this computer, in 25 European languages, with NVIDIA's Parakeet model. The app downloads the program and the model; nothing else has to be installed. Nothing leaves the computer.",
+  "family": "speech",
+  "settings_schema": [
+    {
+      "key": "language",
+      "label": "Spoken language (ISO 639 code, empty for the project's)",
+      "required": false,
+      "schema": {
+        "type": "string",
+        "min_length": 0,
+        "max_length": 8,
+        "secret": false,
+        "default": ""
+      }
+    }
+  ],
+  "audioInput": {
+    "mediaTypes": [
+      "audio/wav"
+    ],
+    "maxBytes": 4194304,
+    "maxDurationMs": 120000
+  },
+  "engine": {
+    "programs": [
+      {
+        "system": "x86_64-pc-windows-msvc",
+        "archives": [
+          {
+            "kind": "tar.bz2",
+            "download": {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts.tar.bz2",
+              "bytes": 27600878,
+              "sha256": "1499cb2ef70798fec2cd9061ef7d632b4cd437bb6505d253d19f8fa4156bba24",
+              "licence": "Apache-2.0"
+            }
+          }
+        ],
+        "start": "sherpa-onnx-v2.0.4-win-x64-shared-MD-Release-no-tts/bin/sherpa-onnx-offline.exe"
+      },
+      {
+        "system": "aarch64-apple-darwin",
+        "archives": [
+          {
+            "kind": "tar.bz2",
+            "download": {
+              "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-osx-arm64-shared-no-tts.tar.bz2",
+              "bytes": 30081908,
+              "sha256": "3cc8adbcccd438e6246c830ad27dff1bae7606fe83353a0af513b4c920dda824",
+              "licence": "Apache-2.0"
+            }
+          }
+        ],
+        "start": "sherpa-onnx-v2.0.4-osx-arm64-shared-no-tts/bin/sherpa-onnx-offline"
+      }
+    ],
+    "models": [
+      {
+        "id": "parakeet-tdt-0.6b-v3",
+        "name": "Parakeet TDT 0.6B v3",
+        "memoryBytes": 5000000000,
+        "files": [
+          {
+            "name": "encoder.int8.onnx",
+            "download": {
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/encoder.int8.onnx",
+              "bytes": 653312901,
+              "sha256": "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f",
+              "licence": "CC-BY-4.0"
+            }
+          },
+          {
+            "name": "decoder.int8.onnx",
+            "download": {
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/decoder.int8.onnx",
+              "bytes": 11845274,
+              "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+              "licence": "CC-BY-4.0"
+            }
+          },
+          {
+            "name": "joiner.int8.onnx",
+            "download": {
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/joiner.int8.onnx",
+              "bytes": 6355277,
+              "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+              "licence": "CC-BY-4.0"
+            }
+          },
+          {
+            "name": "tokens.txt",
+            "download": {
+              "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0/tokens.txt",
+              "bytes": 93939,
+              "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+              "licence": "CC-BY-4.0"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "locales": {
+    "en": "locales/en.json",
+    "de": "locales/de.json",
+    "fr": "locales/fr.json"
+  }
+}

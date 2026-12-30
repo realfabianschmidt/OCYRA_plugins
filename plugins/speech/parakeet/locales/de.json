@@ -1,0 +1,5 @@
+{
+  "title": "Parakeet",
+  "description": "Auf diesem Computer transkribieren, in 25 europäischen Sprachen, mit dem Modell Parakeet von NVIDIA. Die App lädt Programm und Modell; mehr muss nicht installiert werden. Nichts verlässt den Computer.",
+  "setting.language": "Gesprochene Sprache (ISO-639-Code, leer: die des Projekts)"
+}
