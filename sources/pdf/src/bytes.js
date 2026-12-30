@@ -2,7 +2,9 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 const DIGIT = new Uint8Array(128).fill(255);
 for (let i = 0; i < 64; i++) DIGIT[ALPHABET.charCodeAt(i)] = i;
 
+// The app's engine knows this itself, many times faster than a script can do it.
 export function decode(value) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
   const pad = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0, end = value.length - pad;
   const bytes = new Uint8Array((value.length / 4) * 3 - pad), digit = DIGIT, whole = end - (end % 4);
   let at = 0;
@@ -21,6 +23,7 @@ export function decode(value) {
 }
 
 export function encode(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
   const parts = [];
   for (let start = 0; start < bytes.length; start += 24576) {
     let part = '';
