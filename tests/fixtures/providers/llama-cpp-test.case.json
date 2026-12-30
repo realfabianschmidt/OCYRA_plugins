@@ -1,17 +1,12 @@
 {
-  "name": "the program starts and says what it is",
+  "name": "the chosen model answers for one short text",
   "operation": "test",
   "request": {
     "settings": {}
   },
   "program": [
     {
-      "asks": {
-        "arguments": [
-          "--version"
-        ]
-      },
-      "stdout": "version: 1.2.0-dev (build 13805, commit 7bbd21307)\n"
+      "stdout": "{\"1\":\"Guten Morgen.\"} [end of text]\n\n\n"
     }
   ],
   "expect": {
