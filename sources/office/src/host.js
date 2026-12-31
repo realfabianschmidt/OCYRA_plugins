@@ -48,7 +48,7 @@ export function plugin({ mediaType, read, write }) {
       ranges.push(...(stored.markup ? [{ id, story: id, run: 0, start: 0, end: text.length }] : used.length ? used : [{ id, story: id, run: 0, start: 0, end: 0 }]));
     });
     const output = edits.length ? write(document, edits, language ?? '') : bytes;
-    return { revision: job.revision, sourceSha256: artifact.track.sourceSha256, outputSha256: sha256(output),
+    return { revision: job.revision, sourceSha256: artifact.track.sourceSha256,
       file: { filename: job.original.filename, mediaType, data: { encoding: 'base64', bytes_base64: encode(output) } }, ranges };
   };
   return async function run(request) {

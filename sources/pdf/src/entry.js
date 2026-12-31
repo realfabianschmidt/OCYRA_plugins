@@ -61,7 +61,6 @@ async function exportFile({ artifact, language, write }) {
   return {
     revision: write.revision,
     sourceSha256: artifact.track.sourceSha256,
-    outputSha256: sha256(output),
     file: { filename: write.original.filename, mediaType: MEDIA_TYPE, data: { encoding: 'base64', bytes_base64: encode(output) } },
     ranges,
   };
